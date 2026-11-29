@@ -34,3 +34,9 @@ Everything you type is saved in your own browser on your own device. There is no
 The whole app is the single file `index.html`. Open it in a browser and it works without a server.
 
 The page loads one font from Google Fonts. Delete that one `<link>` line in `index.html` if you want it to make no outside request. It still works in a system font.
+
+## Works with Study Planner
+
+Transfer Planner is your detailed workspace for applications. For day-to-day planning on your phone, pair it with **[Study Planner](https://github.com/frediljosue/study-planner)**, a free planner that runs inside your own Claude account. It plans homework around your classes, builds study sessions for finals, and keeps your most important application deadlines in front of you every day.
+
+Each tool works on its own. A simple routine: keep the full details here, and add each school's or scholarship's main deadline to Study Planner's Apps tab.
