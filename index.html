@@ -108,20 +108,20 @@ var TONE={"In progress":"info","Brainstorming":"info","Drafting":"info","Eligibl
 var DEF_REQS=["Application form","Application fee or fee waiver","College transcripts","Essays","Recommendation letters","Test scores, if required","Financial aid forms","Transfer credit evaluation"];
 var DEF_DOCS=["Official transcripts","Unofficial transcripts","College transcripts","High school transcripts","Resume","Personal statement","Transfer essays","Recommendation letters","Financial aid documents","Proof of residency, if required","Test scores, if required","Other supporting documents"];
 var DEF_AID=["FAFSA","CSS Profile, if required","Institutional financial aid applications","Application fee waivers","Financial aid award letters"];
-var NAV=[["overview","Overview","M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],["universities","Universities","M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"],["scholarships","Scholarships","M12 3a5 5 0 100 10 5 5 0 000-10zM9 13.5L8 21l4-2 4 2-1-7.5"],["documents","Documents","M6 3h8l4 4v14H6zM14 3v4h4"],["essays","Essays","M4 20l1-4L16 5l3 3L8 19z"],["aid","Financial Aid","M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v10M15 9.5c0-1-1.3-1.8-3-1.8s-3 .8-3 1.8 1.3 1.6 3 2 3 1 3 2-1.3 1.8-3 1.8-3-.8-3-1.8"],["tasks","Tasks & Deadlines","M4 5h16v14H4zM8 12l3 3 5-6"],["calendar","Calendar","M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"],["profile","My Profile","M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c0-4 3-6 7-6s7 2 7 6"]];
+var NAV=[["overview","Overview","M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"],["universities","Universities","M3 21h18M5 21V10l7-5 7 5v11M9 21v-6h6v6"],["scholarships","Scholarships","M12 3a5 5 0 100 10 5 5 0 000-10zM9 13.5L8 21l4-2 4 2-1-7.5"],["documents","Documents","M6 3h8l4 4v14H6zM14 3v4h4"],["essays","Essays","M4 20l1-4L16 5l3 3L8 19z"],["achievements","Achievements","M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"],["aid","Financial Aid","M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v10M15 9.5c0-1-1.3-1.8-3-1.8s-3 .8-3 1.8 1.3 1.6 3 2 3 1 3 2-1.3 1.8-3 1.8-3-.8-3-1.8"],["tasks","Tasks & Deadlines","M4 5h16v14H4zM8 12l3 3 5-6"],["calendar","Calendar","M3 5h18v16H3zM3 10h18M8 3v4M16 3v4"],["profile","My Profile","M12 4a4 4 0 100 8 4 4 0 000-8zM5 20c0-4 3-6 7-6s7 2 7 6"]];
 
 function uid(){return Math.random().toString(36).slice(2,9)}
 function clone(x){return JSON.parse(JSON.stringify(x))}
-function defaults(){return{rev:0,unis:[],schol:[],docs:DEF_DOCS.map(function(n){return{id:uid(),n:n,s:"Not started",uses:[]}}),essays:[],aid:DEF_AID.map(function(n){return{id:uid(),n:n,s:"Not started",due:"",uni:"",note:""}}),tasks:[],
+function defaults(){return{rev:0,unis:[],schol:[],docs:DEF_DOCS.map(function(n){return{id:uid(),n:n,s:"Not started",uses:[]}}),essays:[],aid:DEF_AID.map(function(n){return{id:uid(),n:n,s:"Not started",due:"",uni:"",note:""}}),tasks:[],ach:[],
   profile:{major:"",interests:"",school:"",pathway:"",gpa:"",level:"",goal:"",career:""}}}
-function norm(d){var b=defaults();d=d&&typeof d==="object"?d:{};["unis","schol","docs","essays","aid","tasks"].forEach(function(k){if(!Array.isArray(d[k]))d[k]=b[k]});d.profile=Object.assign({},b.profile,d.profile||{});d.rev=+d.rev||0;
+function norm(d){var b=defaults();d=d&&typeof d==="object"?d:{};["unis","schol","docs","essays","aid","tasks","ach"].forEach(function(k){if(!Array.isArray(d[k]))d[k]=b[k]});d.profile=Object.assign({},b.profile,d.profile||{});d.rev=+d.rev||0;
   if(LOCAL_ONLY){var ks=["major","interests","school","pathway","gpa","level","goal","career"],hh=5381;ks.map(function(k){return d.profile[k]}).join("|").split("").forEach(function(c){hh=(hh*33+c.charCodeAt(0))>>>0});if(hh==3606802408)ks.forEach(function(k){d.profile[k]=""})}
   d.essays.forEach(function(e){if(e.ref==null){var w=(e.who||"").toLowerCase(),u=d.unis.filter(function(y){return w&&(y.n||"").toLowerCase()===w})[0],c=d.schol.filter(function(y){return w&&(y.n||"").toLowerCase()===w})[0];e.ref=u?"u:"+u.id:c?"s:"+c.id:""}});
   d.unis.forEach(function(u){u.reqs=Array.isArray(u.reqs)?u.reqs:[];u.cost=u.cost||{}});d.docs.forEach(function(x){x.uses=Array.isArray(x.uses)?x.uses:[]});return d}
 function canon(x){return JSON.stringify(x)}
 
 var LOCAL_ONLY=!(window.claude&&claude.use);
-var S=norm(null),loaded=false,dirty=false,ref=null,timer=null,view="overview",OPEN={},UI={uq:"",ust:"All",sq:"",sst:"All",ssort:"Deadline",tf:"All",eq:"All"},UID=0,armed=null;
+var S=norm(null),loaded=false,dirty=false,ref=null,timer=null,view="overview",OPEN={},UI={uq:"",ust:"All",sq:"",sst:"All",ssort:"Deadline",tf:"All",eq:"All",ac:"All",aq:""},UID=0,armed=null;
 try{var raw=localStorage.getItem(LS);if(raw)S=norm(JSON.parse(raw))}catch(e){}
 
 /* ---------- dom helpers ---------- */
@@ -371,10 +371,41 @@ function vProfile(){var m=h("div",{class:"list"});m.append(head("My Profile","Yo
 function toCsv(){var rows=[["Type","Name","Related","Status","Deadline","Amount","Notes"]];
   S.unis.forEach(function(u){rows.push(["University",nm(u),"",u.status,u.deadline,u.fee,u.notes])});S.schol.forEach(function(x){rows.push(["Scholarship",nm(x),"",x.status,x.deadline,x.amount,x.notes])});
   S.essays.forEach(function(x){rows.push(["Essay",x.prompt,owner(x),x.s,x.due,x.limit?x.limit+" "+unitName(x):"",x.note])});S.docs.forEach(function(x){rows.push(["Document",x.n,x.uses.map(function(i){var u=S.unis.filter(function(y){return y.id===i})[0];return u?nm(u):""}).join("; "),x.s,"","",""])});
-  S.aid.forEach(function(x){rows.push(["Financial aid",x.n,x.uni,x.s,x.due,"",x.note])});S.tasks.forEach(function(x){rows.push(["Task",x.t,x.rel,x.done?"Done":"Open",x.due,"",x.pri])});
+  S.ach.forEach(function(x){rows.push(["Achievement",x.t,x.org,x.cat,x.date,"",x.desc])});S.aid.forEach(function(x){rows.push(["Financial aid",x.n,x.uni,x.s,x.due,"",x.note])});S.tasks.forEach(function(x){rows.push(["Task",x.t,x.rel,x.done?"Done":"Open",x.due,"",x.pri])});
   S.unis.forEach(function(u){var c=u.cost||{};if(c.tuition||c.other||c.grants)rows.push(["Cost estimate",nm(u),"","","",(+c.tuition||0)+(+c.other||0)-(+c.grants||0),"Tuition "+(c.tuition||0)+", other "+(c.other||0)+", grants "+(c.grants||0)])});
   return rows.map(function(r){return r.map(function(v){v=v==null?"":String(v);if(/^[=+\-@]/.test(v))v="'"+v;return'"'+v.replace(/"/g,'""')+'"'}).join(",")}).join("\r\n")}
 
+
+
+/* ---------- achievements ---------- */
+var ACH_CATS=["Research","Award","Project","Leadership","Service","Presentation or publication","Other"];
+function newAch(cat){var x={id:uid(),t:"",cat:cat||ACH_CATS[0],date:"",org:"",role:"",desc:"",link:"",star:"No"};S.ach.push(x);OPEN["a"+x.id]=true;return x}
+function achText(list){return list.map(function(x){var meta=[x.cat,x.org,x.role,x.date?fmt(x.date):""].filter(Boolean).join(" · ");return(x.t||"Untitled achievement")+(meta?"\n"+meta:"")+(x.desc?"\n"+x.desc:"")+(x.link?"\n"+x.link:"")}).join("\n\n")+"\n"}
+function achCard(x){var k="a"+x.id,cnt=h("span",{class:"mute sm"}),upd=function(t){cnt.textContent=chars(t).toLocaleString()+" characters, "+words(t)+" words"};upd(x.desc);
+  var sum=h("summary",null,h("span",{class:"t"},(x.star==="Yes"?"★ ":"")+(x.t||"Untitled achievement")),pill(x.cat,"info"),h("span",{class:"pill"},x.date?fmt(x.date):"No date"));
+  var body=h("div",{class:"body"},h("div",{class:"fields"},tin(x,"t","Title",{ph:"For example, First place at a design challenge",re:1}),sel(x,"cat","Category",ACH_CATS,{re:1}),tin(x,"date","Date",{type:"date",re:1}),tin(x,"org","Organization or event"),tin(x,"role","Your role",{ph:"For example, Team lead"}),sel(x,"star","Pin to the top",["No","Yes"],{re:1}),ta(x,"desc","What you did and what happened",{rows:4,live:upd})),h("div",null,cnt),
+    h("div",{class:"fields"},tin(x,"link","Link as proof",{type:"url",ph:"https://",url:1,re:1})));
+  if(okUrl(x.link||""))body.append(h("p",null,h("a",{class:"link",href:x.link,target:"_blank",rel:"noopener"},"Open link")));
+  body.append(h("div",null,del("Delete achievement",function(){S.ach=S.ach.filter(function(y){return y!==x});save();render()},k)));
+  return details(k,"card",sum,body,false)}
+function vAchievements(){var m=h("div",{class:"list"}),A=S.ach,box=h("div",{class:"list"}),out=h("div"),shown=[];
+  m.append(head("Achievements","A private list of your research, awards and projects. It stays on this device. Use it when an application, essay or scholarship asks what you have done."));
+  var cs=h("select",{"aria-label":"Category for the new achievement"});ACH_CATS.forEach(function(c){cs.append(h("option",{value:c},c))});
+  m.append(h("div",{class:"card pad row"},h("div",{style:"flex:1;min-width:200px"},cs),h("button",{class:"pri",onclick:function(){newAch(cs.value);UI.ac="All";UI.aq="";save();render()}},"Add achievement")));
+  if(!A.length){m.append(empty("Nothing here yet","Add the research, awards and projects you are proud of, with the date and what happened. When an application or scholarship asks, they are ready to copy."));return m}
+  var by=function(c){return A.filter(function(x){return x.cat===c}).length};
+  m.append(h("div",{class:"grid g4"},h("div",{class:"card stat"},h("b",null,A.length),h("span",null,"Achievements")),h("div",{class:"card stat"},h("b",null,by("Research")),h("span",null,"Research")),h("div",{class:"card stat"},h("b",null,by("Award")),h("span",null,"Awards")),h("div",{class:"card stat"},h("b",null,by("Project")),h("span",null,"Projects"))));
+  var q=h("input",{type:"search",placeholder:"Search achievements","aria-label":"Search achievements"});q.value=UI.aq;
+  var st=h("select",{"aria-label":"Filter by category"});["All"].concat(ACH_CATS).forEach(function(c){st.append(h("option",{value:c},c==="All"?"All categories":c))});st.value=UI.ac;
+  var draw=function(){box.textContent="";var t=UI.aq.toLowerCase();shown=A.filter(function(x){return(UI.ac==="All"||x.cat===UI.ac)&&(!t||[x.t,x.org,x.role,x.desc].join(" ").toLowerCase().indexOf(t)>=0)}).sort(function(a,b){return(b.star==="Yes")-(a.star==="Yes")||(b.date||"").localeCompare(a.date||"")});
+    if(!shown.length)box.append(empty("No matches","Try a different search or category."));shown.forEach(function(x){box.append(achCard(x))})};
+  q.oninput=function(){UI.aq=q.value;draw()};st.onchange=function(){UI.ac=st.value;draw()};
+  m.append(h("div",{class:"row"},h("div",{style:"flex:1;min-width:180px"},q),h("div",{style:"min-width:190px"},st)));
+  draw();m.append(box);
+  m.append(h("div",{class:"card pad list"},h("h3",null,"Use your list"),h("p",{class:"mute sm"},"Copy the achievements shown above as plain text, ready to paste into an application, or save them as a text file."),
+    h("div",{class:"row"},h("button",{onclick:function(){var t=achText(shown);(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){toast("Copied "+shown.length+" achievements")}).catch(function(){out.textContent="";var ta2=h("textarea",{rows:8,readonly:true,"aria-label":"Copy this text"});ta2.value=t;out.append(h("p",{class:"mute sm"},"Copying is blocked here. Select this text and copy it."),ta2);ta2.select()})}},"Copy list"),
+      h("button",{onclick:function(){saveFile("achievements.txt",achText(shown),out,"text/plain")}},"Download as text")),out));
+  return m}
 
 /* ---------- calendar ---------- */
 var CAL={y:0,m:0,sel:"",rem:"1",all:false},KC={University:"var(--accent)",Scholarship:"var(--good)",Essay:"#8f63d9","Financial aid":"var(--warn)",Task:"var(--mute)"};
@@ -429,7 +460,7 @@ function vCalendar(){var m=h("div",{class:"list"});
     h("p",{class:"mute sm"},"For a single deadline, use Add to Google next to it in the list above.")));
   return m}
 
-var VIEWS={overview:vOverview,universities:vUnis,scholarships:vSchol,documents:vDocs,essays:vEssays,aid:vAid,tasks:vTasks,calendar:vCalendar,profile:vProfile};
+var VIEWS={overview:vOverview,universities:vUnis,scholarships:vSchol,documents:vDocs,essays:vEssays,achievements:vAchievements,aid:vAid,tasks:vTasks,calendar:vCalendar,profile:vProfile};
 function render(){var y=window.scrollY,v=location.hash.slice(1);view=VIEWS[v]?v:"overview";
   var nav=document.getElementById("nav");nav.textContent="";nav.append(h("div",{class:"brand"},h("i"),"Transfer Planner"));
   var od=overdueCount();NAV.forEach(function(n){var svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");var p=document.createElementNS("http://www.w3.org/2000/svg","path");p.setAttribute("d",n[2]);svg.append(p);

@@ -11,6 +11,7 @@ A free planner for college transfer applications. Keep your universities, schola
 - **Scholarships:** amount, deadline, eligibility, GPA, residency, need, documents, essay and status, with search, filter and sort.
 - **Documents:** one reusable checklist, with each document marked for the universities it is used for.
 - **Essays:** every essay for every school and scholarship in one view, with prompt, a word or character limit, a live count, status and deadline.
+- **Achievements:** a private list of your research, awards and projects with dates, roles and links. Pin your best ones, search and filter them, then copy the list into an application.
 - **Financial Aid:** FAFSA, CSS Profile and other aid items, plus a cost comparison that shows net cost per year.
 - **Tasks and Deadlines:** filters for Today, This week, Upcoming and Completed. Overdue items turn red and items due within 7 days turn amber.
 - **Calendar:** a month view of every deadline, with one click Add to Google Calendar links and a downloadable calendar file for your phone, Google Calendar, Apple Calendar or Outlook.
