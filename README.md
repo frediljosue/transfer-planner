@@ -7,10 +7,12 @@ A free planner for college transfer applications. Keep your universities, schola
 ## What it does
 
 - **Overview:** overall progress, counts by status, what needs attention in the next 7 days, and what is coming up.
-- **Universities:** one card per school with status, deadline, portal link and a requirements checklist you can edit. Each card also holds that school's essays, recommendations, transcripts, SAT or ACT requirement, transfer credit notes, aid and fee details.
+- **Universities:** one card per school with status, Dream or Reach, Match or Safety label, deadline, portal link and a requirements checklist you can edit. Each card also holds that school's essays, recommendations, transcripts, SAT or ACT requirement, transfer credit notes, aid and fee details.
 - **Scholarships:** amount, deadline, eligibility, GPA, residency, need, documents, essay and status, with search, filter and sort.
+- **Courses:** the courses you still need, like Calculus 3 or Chemistry 2, next to the ones you finished. Mark which universities require each course and which accepted the credit, and see what is still outstanding for your applications.
 - **Documents:** one reusable checklist, with each document marked for the universities it is used for.
 - **Essays:** every essay for every school and scholarship in one view, with prompt, a word or character limit, a live count, status and deadline.
+- **Recommenders:** the people writing your letters. Track who you asked, for which university or scholarship, the status, how long you have been waiting and when each letter is due.
 - **Achievements:** a private list of your research, awards and projects with dates, roles and links. Pin your best ones, search and filter them, then copy the list into an application.
 - **Financial Aid:** FAFSA, CSS Profile and other aid items, plus a cost comparison that shows net cost per year.
 - **Tasks and Deadlines:** filters for Today, This week, Upcoming and Completed. Overdue items turn red and items due within 7 days turn amber.
