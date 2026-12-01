@@ -498,9 +498,9 @@ function vCourses(){var m=h("div",{class:"list"}),C=S.courses;
   if(!C.length){m.append(empty("No courses yet","Add the courses a university requires, like Calculus 3 or Chemistry 2. Mark each one Still needed, In progress or Completed."));return m}
   var by=function(s){return C.filter(function(x){return x.s===s}).length};
   m.append(h("div",{class:"grid g4"},h("div",{class:"card stat"},h("b",null,by("Still needed")),h("span",null,"Still needed")),h("div",{class:"card stat"},h("b",null,by("In progress")),h("span",null,"In progress")),h("div",{class:"card stat"},h("b",null,by("Completed")),h("span",null,"Completed")),h("div",{class:"card stat"},h("b",null,C.filter(function(x){return x.s!=="Completed"&&x.uses.length}).length),h("span",null,"Needed for applications"))));
-  var need=h("div",{class:"card pad list"},h("h2",null,"Still needed for your applications")),any=false;
-  S.unis.forEach(function(u){var ls=C.filter(function(x){return x.s!=="Completed"&&x.uses.indexOf(u.id)>=0});if(!ls.length)return;any=true;need.append(h("div",{class:"dl"},h("div",{class:"w"},h("b",null,nm(u)),h("span",null,ls.map(function(x){return(x.n||"Untitled course")+" ("+x.s.toLowerCase()+")"}).join(", ")))))});
-  if(!any)need.append(h("p",{class:"mute sm"},"Nothing outstanding. Mark which universities require each course below and anything unfinished shows up here."));m.append(need);
+  var need=h("div",{class:"in list",style:"padding:0 16px 16px"}),any=false,nn=0;
+  S.unis.forEach(function(u){var ls=C.filter(function(x){return x.s!=="Completed"&&x.uses.indexOf(u.id)>=0});if(!ls.length)return;any=true;nn++;need.append(h("div",{class:"dl"},h("div",{class:"w"},h("b",null,nm(u)),h("span",null,ls.map(function(x){return(x.n||"Untitled course")+" ("+x.s.toLowerCase()+")"}).join(", ")))))});
+  if(!any)need.append(h("p",{class:"mute sm"},"Nothing outstanding. Mark which universities require each course below and anything unfinished shows up here."));m.append(details("crs-need","card",h("summary",null,h("h2",null,"Still needed for your applications"),h("span",{class:"pill"+(nn?" warn":" good")},nn?nn+(nn===1?" university":" universities"):"All clear")),need,true));
   var rank={"Still needed":0,"In progress":1,"Completed":2};
   C.slice().sort(function(a,b){return rank[a.s]-rank[b.s]||(a.by||"9999").localeCompare(b.by||"9999")}).forEach(function(x){m.append(courseCard(x))});return m}
 
