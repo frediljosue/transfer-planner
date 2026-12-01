@@ -191,7 +191,7 @@ function go(v){location.hash=v}
 function saveFile(name,text,out,type){(window.claude&&claude.use?claude.use("downloads"):Promise.resolve(null)).then(function(dl){
     if(dl)return dl.save({filename:name,data:text}).then(function(){toast("Saved "+name)});
     var u=URL.createObjectURL(new Blob([text],{type:type||"text/plain"})),a=h("a",{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);toast("Downloaded "+name)})
-  .catch(function(e){out.textContent="";if(e&&e.code==="declined")return;var t=h("textarea",{rows:8,readonly:true,"aria-label":"Copy this text"});t.value=text;out.append(h("p",{class:"mute sm"},"Downloads are not available here. Copy this text and save it in a file named "+name+"."),t);t.select()})}
+  .catch(function(e){out.textContent="";if(e&&e.code==="declined")return;if(typeof text!=="string"){out.append(h("p",{class:"mute sm"},"Downloads are not available in this view. Open the page in your browser and try again."));return}var t=h("textarea",{rows:8,readonly:true,"aria-label":"Copy this text"});t.value=text;out.append(h("p",{class:"mute sm"},"Downloads are not available here. Copy this text and save it in a file named "+name+"."),t);t.select()})}
 function dlRow(x){var a=h("a",{class:"link",href:"#"+x.v},"Open");return h("div",{class:"dl"},h("div",{class:"w"},h("b",null,x.label),h("span",null,x.kind+" · "+fmt(x.d))),h("span",{class:"pill "+dtone(x.d,x.done)},rel(x.d)),a)}
 
 function vOverview(){var m=h("div",{class:"list"});window.__lo=LOCAL_ONLY;
@@ -250,7 +250,7 @@ function uniCard(u){var p=progress(u),k="u"+u.id;
   body.append(details(k+"-r","sub",h("summary",null,"Application requirements"),h("div",{class:"in"},rq),true));
   var ue=S.essays.filter(function(x){return x.ref==="u:"+u.id}),el2=h("div",{class:"in"});
   if(!ue.length)el2.append(h("p",{class:"mute sm"},"No essays for this university yet."));ue.forEach(function(x){el2.append(essayCard(x,true))});
-  el2.append(h("div",null,h("button",{class:"sm",onclick:function(){newEssay("u:"+u.id);OPEN[k+"-es"]=true;save();render()}},"Add essay for this university")));
+  var wo=h("div");el2.append(h("div",{class:"row"},h("button",{class:"sm",onclick:function(){newEssay("u:"+u.id);OPEN[k+"-es"]=true;save();render()}},"Add essay for this university"),ue.length?essayDocButton("u:"+u.id,function(){return true},wo,"Download questions and my drafts (Word)"):null),wo);
   body.append(details(k+"-es","sub",h("summary",null,"Essays"+(ue.length?" ("+ue.filter(function(x){return x.s==="Completed"}).length+" of "+ue.length+" done)":"")),el2,true));
   body.append(details(k+"-e","sub",h("summary",null,"Recommendations and transcripts"),h("div",{class:"in"},h("div",{class:"fields"},
     tin(u,"essayReq","Essay notes",{ph:"For example, supplements the school asks for"}),tin(u,"recs","Recommendation letters",{ph:"Who, and how many"}),sel(u,"tx","Transcripts",["Not requested","Requested","Sent","Received"],{})))));
@@ -305,6 +305,59 @@ function owner(x){var m=/^([us]):(.+)$/.exec(x.ref||"");if(m){var o=(m[1]==="u"?
 function newEssay(ref){var x={id:uid(),ref:ref||"",who:"",prompt:"",limit:"",unit:"Words",s:"Not started",due:"",text:"",link:"",note:""};S.essays.push(x);OPEN["e"+x.id]=true;return x}
 function refOptions(){return[["","Other or not listed"]].concat(S.unis.map(function(u){return["u:"+u.id,nm(u,"University")]}),S.schol.map(function(c){return["s:"+c.id,nm(c,"Scholarship")]}))}
 function refSelect(x,label,after){var s=h("select");refOptions().forEach(function(o){s.append(h("option",{value:o[0]},o[1]))});s.value=x.ref||"";s.onchange=function(){x.ref=s.value;save();if(after)after(s.value);else render()};return label?field(label,s):s}
+
+/* ---------- Word export (hand-built .docx, no library) ---------- */
+var CRCT=(function(){var t=[],c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){var c=0xFFFFFFFF,i;for(i=0;i<b.length;i++)c=CRCT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zipStore(files){var te=new TextEncoder(),parts=[],cd=[],off=0;
+  files.forEach(function(f){var nb=te.encode(f.n),d=te.encode(f.d),crc=crc32(d),lh=new DataView(new ArrayBuffer(30)),ch=new DataView(new ArrayBuffer(46));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(10,0,true);lh.setUint16(12,0x21,true);lh.setUint32(14,crc,true);lh.setUint32(18,d.length,true);lh.setUint32(22,d.length,true);lh.setUint16(26,nb.length,true);
+    parts.push(lh.buffer,nb,d);
+    ch.setUint32(0,0x02014b50,true);ch.setUint16(4,20,true);ch.setUint16(6,20,true);ch.setUint16(8,0x0800,true);ch.setUint16(14,0x21,true);ch.setUint32(16,crc,true);ch.setUint32(20,d.length,true);ch.setUint32(24,d.length,true);ch.setUint16(28,nb.length,true);ch.setUint32(42,off,true);
+    cd.push(ch.buffer,nb);off+=30+nb.length+d.length});
+  var cl=cd.reduce(function(a,x){return a+(x.byteLength||x.length)},0),e=new DataView(new ArrayBuffer(22));
+  e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,cl,true);e.setUint32(16,off,true);
+  return new Blob(parts.concat(cd,[e.buffer]),{type:"application/vnd.openxmlformats-officedocument.wordprocessingml.document"})}
+function xe(t){return String(t==null?"":t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function wp(text,o){o=o||{};var rp=(o.f?'<w:rFonts w:ascii="'+o.f+'" w:hAnsi="'+o.f+'" w:cs="'+o.f+'"/>':"")+(o.b?"<w:b/>":"")+(o.i?"<w:i/>":"")+(o.caps?"<w:caps/>":"")+(o.c?'<w:color w:val="'+o.c+'"/>':"")+(o.ls?'<w:spacing w:val="'+o.ls+'"/>':"")+(o.sz?'<w:sz w:val="'+o.sz+'"/>':""),
+  pp=(o.st?'<w:pStyle w:val="'+o.st+'"/>':"")+(o.kn?"<w:keepNext/>":"")+(o.pb?"<w:pageBreakBefore/>":"")+(o.tab?'<w:tabs><w:tab w:val="right" w:pos="'+o.tab+'"/></w:tabs>':"")+(o.sp!=null||o.bef!=null?'<w:spacing w:before="'+(o.bef||0)+'" w:after="'+(o.sp==null?120:o.sp)+'"/>':"");
+  return"<w:p>"+(pp?"<w:pPr>"+pp+"</w:pPr>":"")+(o.raw||("<w:r>"+(rp?"<w:rPr>"+rp+"</w:rPr>":"")+'<w:t xml:space="preserve">'+xe(text)+"</w:t></w:r>"))+"</w:p>"}
+function wbox(inner,o){o=o||{};var bd=function(n,sz,col){return"<w:"+n+' w:val="'+(col?"single":"nil")+'" w:sz="'+sz+'" w:space="0" w:color="'+(col||"auto")+'"/>'};
+  return'<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblBorders>'+bd("top",4,o.line)+bd("left",o.bar?36:4,o.bar||o.line)+bd("bottom",4,o.line)+bd("right",4,o.line)+'</w:tblBorders><w:tblCellMar><w:top w:w="'+(o.pad||140)+'" w:type="dxa"/><w:left w:w="220" w:type="dxa"/><w:bottom w:w="'+(o.pad||140)+'" w:type="dxa"/><w:right w:w="220" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="9360"/></w:tblGrid><w:tr>'+(o.h?'<w:trPr><w:trHeight w:val="'+o.h+'" w:hRule="atLeast"/></w:trPr>':"")+'<w:tc><w:tcPr><w:tcW w:w="9360" w:type="dxa"/>'+(o.fill?'<w:shd w:val="clear" w:color="auto" w:fill="'+o.fill+'"/>':"")+"</w:tcPr>"+inner+"</w:tc></w:tr></w:tbl>"}
+function essayGroups(key){var gs=refOptions().map(function(o){return{key:o[0],name:o[1]}}),oth=gs.shift();gs.push(oth);
+  return gs.filter(function(g){return key==="ALL"||key===g.key}).map(function(g){var m=/^([us]):(.+)$/.exec(g.key),o=m&&(m[1]==="u"?S.unis:S.schol).filter(function(y){return y.id===m[2]})[0],
+    ls=S.essays.filter(function(x){return g.key===""?(!x.ref||!gs.some(function(q){return q.key&&q.key===x.ref})):x.ref===g.key}).sort(function(a,b){return byDate({d:a.due},{d:b.due})});
+    return{name:g.name,kind:m?(m[1]==="u"?"University":"Scholarship"):"",dl:o&&o.deadline?o.deadline:"",ls:ls}}).filter(function(g){return g.ls.length})}
+function buildDocx(gs,drafts,title){var NV="121A4F",IN="4F46E5",GR="6B7280",nq=gs.reduce(function(a,g){return a+g.ls.length},0),sp=wp("",{sp:160}),
+  today=new Date().toLocaleDateString("en-US",{month:"long",day:"numeric",year:"numeric"}),b=[];
+  b.push(wbox(wp("Transfer Planner",{caps:1,ls:50,sz:18,b:1,c:"FFB703",sp:60,f:"Calibri"})+wp(title,{st:"Title"})+wp((gs.length===1?"1 university or scholarship":gs.length+" universities and scholarships")+" · "+nq+(nq===1?" question":" questions")+" · "+today,{c:"C9CDF5",sz:20,sp:0}),{fill:NV,pad:360}));
+  b.push(sp);
+  gs.forEach(function(g,gi){b.push(wp(g.name,{st:"Heading1",pb:gi>0}));
+    if(g.kind||g.dl)b.push(wp((g.kind||"")+(g.kind&&g.dl?"   |   ":"")+(g.dl?"Deadline "+fmt(g.dl):""),{c:GR,sz:20,sp:200,b:1}));
+    g.ls.forEach(function(x,i){var l=+x.limit||0,meta=[l?l.toLocaleString()+" "+unitName(x)+" max":"",x.due?"Due "+fmt(x.due):"",x.s].filter(Boolean).join("   |   ");
+      b.push(wbox(wp("Question "+(i+1),{st:"Heading2"})+wp(x.prompt||"No question written yet.",{b:1,c:NV,sz:24,sp:80,f:"Cambria"})+wp(meta,{c:GR,sz:18,sp:0}),{fill:"EEF0FB",bar:IN,pad:160}));
+      b.push(wp(drafts&&x.text?"My draft":"My answer",{caps:1,ls:30,sz:17,b:1,c:IN,bef:120,sp:60,kn:1}));
+      var inner=drafts&&x.text?String(x.text).split(/\r?\n/).map(function(t){return wp(t,{sz:22,sp:100})}).join("")+wp(measure(x,x.text).toLocaleString()+" "+unitName(x)+(l?" of "+l.toLocaleString():""),{i:1,c:GR,sz:17,sp:0,bef:60}):wp("",{sp:0});
+      b.push(wbox(inner,{line:"D5D8EE",h:drafts&&x.text?600:1900,pad:140}));b.push(sp)})});
+  var ns='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"',H='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',
+  sty=function(id,n,pp,rp){return'<w:style w:type="paragraph" w:styleId="'+id+'"><w:name w:val="'+n+'"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:pPr>'+pp+"</w:pPr><w:rPr>"+rp+"</w:rPr></w:style>"},
+  ft=H+"<w:ftr "+ns+">"+wp("",{tab:9360,sp:0,raw:'<w:r><w:rPr><w:color w:val="9AA0B4"/><w:sz w:val="17"/></w:rPr><w:t>Transfer Planner</w:t></w:r><w:r><w:tab/></w:r><w:r><w:rPr><w:color w:val="9AA0B4"/><w:sz w:val="17"/></w:rPr><w:t xml:space="preserve">Page </w:t></w:r><w:fldSimple w:instr="PAGE"><w:r><w:rPr><w:color w:val="9AA0B4"/><w:sz w:val="17"/></w:rPr><w:t>1</w:t></w:r></w:fldSimple>'})+"</w:ftr>";
+  return zipStore([
+   {n:"[Content_Types].xml",d:H+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/></Types>'},
+   {n:"_rels/.rels",d:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'},
+   {n:"word/_rels/document.xml.rels",d:H+'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/></Relationships>'},
+   {n:"word/footer1.xml",d:ft},
+   {n:"word/styles.xml",d:H+"<w:styles "+ns+'><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:color w:val="1F2430"/><w:sz w:val="22"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+     +sty("Title","Title",'<w:spacing w:before="0" w:after="100"/>','<w:rFonts w:ascii="Cambria" w:hAnsi="Cambria" w:cs="Cambria"/><w:b/><w:color w:val="FFFFFF"/><w:sz w:val="60"/>')
+     +sty("Heading1","heading 1",'<w:keepNext/><w:pBdr><w:bottom w:val="single" w:sz="14" w:space="4" w:color="FFB703"/></w:pBdr><w:spacing w:before="0" w:after="100"/><w:outlineLvl w:val="0"/>','<w:rFonts w:ascii="Cambria" w:hAnsi="Cambria" w:cs="Cambria"/><w:b/><w:color w:val="4F46E5"/><w:sz w:val="44"/>')
+     +sty("Heading2","heading 2",'<w:keepNext/><w:spacing w:before="0" w:after="60"/><w:outlineLvl w:val="1"/>','<w:b/><w:caps/><w:spacing w:val="40"/><w:color w:val="4F46E5"/><w:sz w:val="17"/>')+"</w:styles>"},
+   {n:"word/document.xml",d:H+"<w:document "+ns+"><w:body>"+b.join("")+'<w:sectPr><w:footerReference w:type="default" r:id="rId2"/><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1200" w:right="1440" w:bottom="1200" w:left="1440" w:header="720" w:footer="560" w:gutter="0"/></w:sectPr></w:body></w:document>'}])}
+function essayDocButton(kf,drafts,out,label){return h("button",{onclick:function(){var key=typeof kf==="function"?kf():kf,gs=essayGroups(key);if(!gs.length){toast("No essay questions to download yet");return}
+  var nmx=key==="ALL"?"All essay questions":"Essay questions - "+gs[0].name;saveFile(nmx.replace(/[\\\/:*?"<>|]+/g," ").trim().slice(0,80)+".docx",buildDocx(gs,drafts(),key==="ALL"?"Essay questions":"Essay questions: "+gs[0].name),out,"application/vnd.openxmlformats-officedocument.wordprocessingml.document")}},label||"Download Word file")}
+function wordCard(){var sel=h("select",{"aria-label":"Which questions"}),out=h("div"),cb=h("input",{type:"checkbox",id:"wdr",checked:true});sel.append(h("option",{value:"ALL"},"All universities and scholarships"));refOptions().forEach(function(o){sel.append(h("option",{value:o[0]},o[1]))});sel.value=UI.wq||"ALL";sel.onchange=function(){UI.wq=sel.value};
+  return h("div",{class:"card pad"},h("h2",null,"Download questions as a Word file"),h("p",{class:"mute sm"},"Pick one university or scholarship, or all of them. You get a .docx you can open in Word or Google Docs."),
+   h("div",{class:"row",style:"margin-top:8px"},h("div",{style:"flex:1;min-width:200px"},sel),essayDocButton(function(){return sel.value},function(){return cb.checked},out)),
+   h("label",{class:"row sm",style:"margin-top:8px;gap:8px;align-items:center"},cb,"Include what I have already written. Untick for a blank question sheet."),out)}
 function essayCard(x,inUni){var k="e"+x.id,cnt=h("span"),upd=function(t){var w=measure(x,t),l=+x.limit||0;cnt.textContent=w.toLocaleString()+(l?" / "+l.toLocaleString():"")+" "+unitName(x)+(x.unit==="Characters"?" including spaces, "+Array.from((t||"").replace(/\s/g,"")).length.toLocaleString()+" without":"");cnt.className=l&&w>l?"over":"mute sm"};upd(x.text);
   var title=(inUni?"":owner(x)+": ")+(x.prompt?x.prompt.slice(0,50)+(x.prompt.length>50?"…":""):"Untitled essay"),wc=measure(x,x.text);
   var sum=h("summary",null,h("span",{class:"t"},title),pill(x.s),h("span",{class:"pill"+(x.limit&&wc>+x.limit?" bad":"")},wc+(x.limit?" / "+x.limit:"")+" "+unitName(x)),dchip(x.due,x.s==="Completed"));
@@ -323,6 +376,7 @@ function vEssays(){var m=h("div",{class:"list"}),E=S.essays,n=E.length,dn=E.filt
   var pc=Math.round(dn*100/n);
   m.append(h("div",{class:"card pad"},h("div",{class:"row spread"},h("h2",null,"Essay progress"),h("b",null,dn+" of "+n+" completed")),h("div",{class:"bar",style:"margin:10px 0 0"},h("i",{style:"width:"+pc+"%"}))));
   m.append(h("div",{class:"grid g4"},h("div",{class:"card stat"},h("b",null,n),h("span",null,"Essays")),h("div",{class:"card stat"},h("b",null,ip),h("span",null,"In progress")),h("div",{class:"card stat"},h("b",null,E.filter(function(x){return x.s==="Not started"}).length),h("span",null,"Not started")),h("div",{class:"card stat"},h("b",null,wd.toLocaleString()),h("span",null,"Words written"))));
+  m.append(wordCard());
   var st=h("select",{"aria-label":"Filter by status"});["All"].concat(ESS_ST).forEach(function(x){st.append(h("option",{value:x},x==="All"?"All statuses":x))});st.value=UI.eq;st.onchange=function(){UI.eq=st.value;render()};m.append(h("div",{style:"max-width:220px"},st));
   var groups=S.unis.map(function(u){return{name:nm(u,"University"),key:"u:"+u.id}}).concat(S.schol.map(function(c){return{name:nm(c,"Scholarship"),key:"s:"+c.id}}),[{name:"Other or not listed",key:""}]);
   var shown=0;groups.forEach(function(g){var all=E.filter(function(x){return(x.ref||"")===g.key&&(g.key||true)});if(g.key==="")all=E.filter(function(x){return!x.ref||!groups.some(function(q){return q.key&&q.key===x.ref})});
