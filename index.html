@@ -73,6 +73,15 @@ button.sm{padding:4px 10px;font-size:13px}button.danger{color:var(--bad)}button.
 .next{background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.24);border-radius:16px;padding:12px 16px;min-width:220px;max-width:100%}
 .next small{display:block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:rgba(255,255,255,.75);font-weight:600}
 .next b{display:block;font-size:16px;margin:4px 0 8px;overflow-wrap:anywhere}.next .pill{background:var(--amber);color:#2a1d00}
+.docgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:12px}
+.doccard{padding:14px 16px 14px 18px;display:flex;flex-direction:column;gap:12px;border-left:5px solid var(--c,var(--line));min-width:0}
+.dic{width:38px;height:38px;border-radius:12px;flex:none;display:grid;place-items:center;background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--c)}
+.dic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.docname{font-weight:600;font-size:15px;border-color:transparent;background:transparent;padding-left:6px}.docname:hover,.docname:focus{background:var(--surface);border-color:var(--line)}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--soft);border-radius:12px;padding:4px}
+.seg button{border:0;background:transparent;border-radius:9px;padding:7px 2px;font-size:12px;line-height:1.15;color:var(--mute);font-weight:600;cursor:pointer;min-width:0}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(20,26,61,.18)}
+.doccard[data-s="Submitted"] .seg button[aria-pressed="true"]{color:var(--good)}.doccard[data-s="Ready"] .seg button[aria-pressed="true"]{color:var(--accent)}.doccard[data-s="In progress"] .seg button[aria-pressed="true"]{color:var(--warn)}
 .empty{padding:30px 20px;text-align:center;color:var(--mute)}.empty b{display:block;color:var(--fg);font-size:16px;margin-bottom:4px}
 .tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:640px}th,td{padding:8px 8px;text-align:left;border-bottom:1px solid var(--line);font-size:14px}th{font-size:12px;color:var(--mute);font-weight:600}
 td input{min-width:90px}td.num{text-align:right;white-space:nowrap}tr.best td{background:var(--good-soft)}
@@ -133,7 +142,7 @@ function norm(d){var b=defaults();d=d&&typeof d==="object"?d:{};["unis","schol",
 function canon(x){return JSON.stringify(x)}
 
 var LOCAL_ONLY=!(window.claude&&claude.use);
-var S=norm(null),loaded=false,dirty=false,ref=null,timer=null,view="overview",OPEN={},UI={uq:"",ust:"All",sq:"",sst:"All",ssort:"Deadline",tf:"All",eq:"All",ac:"All",aq:"",uc:"All"},UID=0,armed=null;
+var S=norm(null),loaded=false,dirty=false,ref=null,timer=null,view="overview",OPEN={},UI={uq:"",ust:"All",sq:"",sst:"All",ssort:"Deadline",tf:"All",eq:"All",ac:"All",aq:"",uc:"All",dq:"All"},UID=0,armed=null;
 try{var raw=localStorage.getItem(LS);if(raw)S=norm(JSON.parse(raw))}catch(e){}
 
 /* ---------- dom helpers ---------- */
@@ -290,16 +299,26 @@ function scholCard(x){var k="s"+x.id,fin=["Submitted","Awarded","Not eligible"].
   body.append(h("div",null,del("Delete scholarship",function(){S.letters.forEach(function(e){if(e.ref==="s:"+x.id){e.ref="";e.who=nm(x,"Scholarship")}});S.essays.forEach(function(e){if(e.ref==="s:"+x.id){e.ref="";e.who=nm(x,"Scholarship")}});S.schol=S.schol.filter(function(y){return y!==x});save();render()},k)));
   return details(k,"card",sum,body,false)}
 
-function vDocs(){var m=h("div",{class:"list"});var rd=S.docs.filter(function(d){return d.s==="Ready"||d.s==="Submitted"}).length;
-  m.append(head("Documents","One checklist for everything you reuse. Mark which applications each document is for.",h("span",{class:"pill info"},rd+" of "+S.docs.length+" ready")));
-  var box=h("div",{class:"list"});
-  S.docs.forEach(function(d){var nmI=h("input",{type:"text","aria-label":"Document name"});nmI.value=d.n;nmI.onchange=function(){d.n=nmI.value.trim()||d.n;save()};
-    var top=h("div",{class:"row"},h("div",{style:"flex:1;min-width:180px"},nmI),sel(d,"s","",DOC_ST,{bare:1,re:1}),del("Remove",function(){S.docs=S.docs.filter(function(x){return x!==d});save();render()},"d"+d.id));
-    var c=h("div",{class:"card pad list",style:"gap:8px"},top);
-    if(S.unis.length){var ch=h("div",{class:"chips"});S.unis.forEach(function(u){var b=h("button",{class:"chip",type:"button","aria-pressed":d.uses.indexOf(u.id)>=0?"true":"false"},nm(u));b.onclick=function(){var i=d.uses.indexOf(u.id);if(i<0)d.uses.push(u.id);else d.uses.splice(i,1);save();b.setAttribute("aria-pressed",i<0?"true":"false")};ch.append(b)});c.append(h("p",{class:"mute sm"},"Used for"),ch)}
-    box.append(c)});
-  var ni=h("input",{type:"text",placeholder:"Add a document","aria-label":"New document"});var go2=function(){var n=ni.value.trim();if(!n)return;S.docs.push({id:uid(),n:n,s:"Not started",uses:[]});save();render()};ni.onkeydown=function(e){if(e.key==="Enter")go2()};
-  m.append(box,h("div",{class:"card pad row"},h("div",{style:"flex:1;min-width:180px"},ni),h("button",{onclick:go2},"Add document")));return m}
+var DOC_COL={"Not started":"var(--line)","In progress":"var(--warn)","Ready":"var(--accent)","Submitted":"var(--good)"};
+var DOC_IDEAS=["Honors and awards list","Activities list","Portfolio","Writing sample","Course syllabi","Passport or ID copy"];
+function docIcon(st){var i=h("span",{class:"dic","aria-hidden":"true",style:"--c:"+DOC_COL[st==="Not started"?"In progress":st]});i.innerHTML=st==="Submitted"||st==="Ready"?'<svg viewBox="0 0 24 24"><path d="M6 2.8h8l4.2 4.2V20a1.2 1.2 0 0 1-1.2 1.2H6A1.2 1.2 0 0 1 4.8 20V4A1.2 1.2 0 0 1 6 2.8z"/><path d="m8.6 13.4 2.4 2.4 4.4-4.8"/></svg>':'<svg viewBox="0 0 24 24"><path d="M6 2.8h8l4.2 4.2V20a1.2 1.2 0 0 1-1.2 1.2H6A1.2 1.2 0 0 1 4.8 20V4A1.2 1.2 0 0 1 6 2.8z"/><path d="M8.5 12h7M8.5 15.5h5"/></svg>';return i}
+function docCard(d){var nmI=h("input",{type:"text","aria-label":"Document name",class:"docname"});nmI.value=d.n;nmI.onchange=function(){d.n=nmI.value.trim()||d.n;save()};
+  var seg=h("div",{class:"seg",role:"group","aria-label":"Status"});DOC_ST.forEach(function(st){var b=h("button",{type:"button","aria-pressed":d.s===st?"true":"false","data-s":st},st);b.onclick=function(){d.s=st;save();render()};seg.append(b)});
+  var c=h("div",{class:"card doccard","data-s":d.s,style:"--c:"+DOC_COL[d.s]},h("div",{class:"row",style:"flex-wrap:nowrap"},docIcon(d.s),h("div",{style:"flex:1;min-width:0"},nmI),del("Remove",function(){S.docs=S.docs.filter(function(x){return x!==d});save();render()},"d"+d.id)),seg);
+  if(S.unis.length){var ch=h("div",{class:"chips"}),cnt=h("span",{class:"mute sm"}),upd=function(){var n=d.uses.length;cnt.textContent=n?"Used for "+n+(n===1?" university":" universities"):"Tap the universities that need this document"};
+    S.unis.forEach(function(u){var b=h("button",{class:"chip",type:"button","aria-pressed":d.uses.indexOf(u.id)>=0?"true":"false"},nm(u));b.onclick=function(){var i=d.uses.indexOf(u.id);if(i<0)d.uses.push(u.id);else d.uses.splice(i,1);save();b.setAttribute("aria-pressed",i<0?"true":"false");upd()};ch.append(b)});upd();c.append(cnt,ch)}
+  return c}
+function vDocs(){var m=h("div",{class:"list"}),D=S.docs,n=D.length,by=function(s){return D.filter(function(d){return d.s===s}).length},rd=by("Ready")+by("Submitted"),pc=n?Math.round(rd*100/n):0;
+  m.append(head("Documents","One checklist for everything you reuse. Set its status and mark which universities need it.",h("span",{class:"pill info"},rd+" of "+n+" ready")));
+  if(n){var tabs=h("div",{class:"chips"});["All"].concat(DOC_ST).forEach(function(st){var b=h("button",{class:"chip",type:"button","aria-pressed":UI.dq===st?"true":"false"},(st==="All"?"All":st)+" "+(st==="All"?n:by(st)));b.onclick=function(){UI.dq=st;render()};tabs.append(b)});
+    m.append(h("div",{class:"card pad list",style:"gap:10px"},h("div",{class:"row spread"},h("h2",null,"Document readiness"),h("b",null,pc+"%")),h("div",{class:"bar",style:"margin:0"},h("i",{style:"width:"+pc+"%"})),h("p",{class:"mute sm"},by("Submitted")+" submitted, "+by("Ready")+" ready, "+by("In progress")+" in progress, "+by("Not started")+" not started."),tabs));
+    var ls=D.filter(function(d){return UI.dq==="All"||d.s===UI.dq});
+    if(ls.length)m.append(h("div",{class:"docgrid"},ls.map(docCard)));else m.append(h("div",{class:"card empty"},h("b",null,"Nothing here"),h("p",null,"No documents with the status "+UI.dq.toLowerCase()+".")))}
+  var ni=h("input",{type:"text",placeholder:"Add a document, like Official transcripts","aria-label":"New document"}),addDoc=function(t){t=(t||"").trim();if(!t)return;S.docs.push({id:uid(),n:t,s:"Not started",uses:[]});UI.dq="All";save();render()};
+  ni.onkeydown=function(e){if(e.key==="Enter")addDoc(ni.value)};
+  var have=D.map(function(d){return d.n.toLowerCase()}),ideas=DOC_IDEAS.filter(function(x){return have.indexOf(x.toLowerCase())<0}),ib=h("div",{class:"chips"});
+  ideas.forEach(function(x){var b=h("button",{class:"chip",type:"button"},"+ "+x);b.onclick=function(){addDoc(x)};ib.append(b)});
+  m.append(h("div",{class:"card pad list",style:"gap:10px"},h("div",{class:"row"},h("div",{style:"flex:1;min-width:180px"},ni),h("button",{class:"pri",onclick:function(){addDoc(ni.value)}},"Add document")),ideas.length&&h("div",null,h("p",{class:"mute sm",style:"margin-bottom:6px"},"Quick add"),ib)));return m}
 
 function owner(x){var m=/^([us]):(.+)$/.exec(x.ref||"");if(m){var o=(m[1]==="u"?S.unis:S.schol).filter(function(y){return y.id===m[2]})[0];if(o)return nm(o,m[1]==="u"?"University":"Scholarship")}return x.who||"Not assigned"}
 function newEssay(ref){var x={id:uid(),ref:ref||"",who:"",prompt:"",limit:"",unit:"Words",s:"Not started",due:"",text:"",link:"",note:""};S.essays.push(x);OPEN["e"+x.id]=true;return x}
