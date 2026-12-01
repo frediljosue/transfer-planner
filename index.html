@@ -263,9 +263,8 @@ function uniCard(u){var p=progress(u),k="u"+u.id;
   body.append(details(k+"-es","sub",h("summary",null,"Essays"+(ue.length?" ("+ue.filter(function(x){return x.s==="Completed"}).length+" of "+ue.length+" done)":"")),el2,true));
   body.append(details(k+"-e","sub",h("summary",null,"Recommendations and transcripts"),h("div",{class:"in"},h("div",{class:"fields"},
     tin(u,"essayReq","Essay notes",{ph:"For example, supplements the school asks for"}),tin(u,"recs","Recommendation letters",{ph:"Who, and how many"}),sel(u,"tx","Transcripts",["Not requested","Requested","Sent","Received"],{})))));
-  var ul=S.letters.filter(function(x){return x.ref==="u:"+u.id}),lb=h("div",{class:"in list"});
-  if(!ul.length)lb.append(h("p",{class:"mute sm"},"No letters requested for this university yet."));ul.forEach(function(x){lb.append(h("div",{class:"dl"},h("div",{class:"w"},h("b",null,recName(x.rec)),h("span",null,x.due?"Due "+fmt(x.due):"No due date")),pill(x.s)))});lb.append(h("p",null,h("a",{class:"link",href:"#recommenders"},"Manage letters on the Recommenders tab")));
-  body.append(details(k+"-l","sub",h("summary",null,"Recommendation letters"+(ul.length?" ("+ul.filter(function(x){return x.s==="Submitted"}).length+" of "+ul.length+" submitted)":"")),lb,false));
+  var ul=S.letters.filter(function(x){return x.ref==="u:"+u.id}),lb=letterBlock(k,"u:"+u.id,"university");
+  body.append(details(k+"-l","sub",h("summary",null,letterSum("u:"+u.id)),lb,ul.length>0));
   var uc=S.courses.filter(function(x){return x.uses.indexOf(u.id)>=0}),ua=S.courses.filter(function(x){return x.acc.indexOf(u.id)>=0}),cb=h("div",{class:"in list"});
   if(!uc.length&&!ua.length)cb.append(h("p",{class:"mute sm"},"No courses linked to this university yet."));uc.forEach(function(x){cb.append(h("div",{class:"dl"},h("div",{class:"w"},h("b",null,x.n||"Untitled course"),h("span",null,"Required"+(x.term?" · "+x.term:""))),pill(x.s)))});
   if(ua.length)cb.append(h("p",{class:"sm"},"Credit accepted for: "+ua.map(function(x){return x.n||"Untitled course"}).join(", ")));cb.append(h("p",null,h("a",{class:"link",href:"#courses"},"Manage courses on the Courses tab")));
@@ -296,6 +295,7 @@ function scholCard(x){var k="s"+x.id,fin=["Submitted","Awarded","Not eligible"].
   if(okUrl(x.link||""))body.append(h("p",null,h("a",{class:"link",href:x.link,target:"_blank",rel:"noopener"},"Open application")));
   body.append(details(k+"-q","sub",h("summary",null,"Eligibility"),h("div",{class:"in"},h("div",{class:"fields"},ta(x,"elig","Eligibility requirements",{rows:2}),tin(x,"gpa","GPA requirement",{ph:"For example, 3.0"}),tin(x,"res","Citizenship or residency",{}),tin(x,"need","Financial need requirement",{})))));
   body.append(details(k+"-d","sub",h("summary",null,"Documents and essay"),h("div",{class:"in"},h("div",{class:"fields"},ta(x,"docs","Required documents",{rows:2}),ta(x,"essay","Essay requirements",{rows:2,ph:"Prompt and word or character limit"}),ta(x,"notes","Notes",{rows:2})))));
+  var sl2=S.letters.filter(function(e){return e.ref==="s:"+x.id});body.append(details(k+"-l","sub",h("summary",null,letterSum("s:"+x.id)),letterBlock(k,"s:"+x.id,"scholarship"),sl2.length>0));
   var se=S.essays.filter(function(e){return e.ref==="s:"+x.id}),sl=h("div",{class:"in"}),wo=h("div");
   if(!se.length)sl.append(h("p",{class:"mute sm"},"No essays for this scholarship yet. Add one for each prompt."));se.forEach(function(e){sl.append(essayCard(e,true))});
   sl.append(h("div",{class:"row"},h("button",{class:"sm",onclick:function(){newEssay("s:"+x.id);OPEN[k+"-es"]=true;OPEN[k]=true;save();render()}},se.length?"Add another essay":"Add essay for this scholarship"),se.length?essayDocButton("s:"+x.id,function(){return true},wo,"Download questions and my drafts (Word)"):null),wo);
@@ -487,6 +487,14 @@ function letterRow(x){var k="l"+x.id,wait=x.s==="Asked"&&x.asked?Math.max(0,-day
   var body=h("div",{class:"body"},h("div",{class:"fields"},refSelect(x,"For which university or scholarship"),x.ref?null:tin(x,"who","Name",{re:1}),sel(x,"s","Status",REC_ST,{re:1}),tin(x,"asked","Date asked",{type:"date",re:1}),tin(x,"due","Letter due",{type:"date",re:1}),ta(x,"note","Notes",{rows:2,ph:"What you sent them, portal instructions, reminders"})),
     h("div",null,del("Delete request",function(){S.letters=S.letters.filter(function(y){return y!==x});save();render()},k)));
   return details(k,"sub",sum,body,false)}
+function letterBlock(k,ref,what){var L=S.letters.filter(function(x){return x.ref===ref}),b=h("div",{class:"in list"});
+  if(!L.length)b.append(h("p",{class:"mute sm"},"No letters requested for this "+what+" yet."));
+  L.forEach(function(x){b.append(h("div",{class:"card pad list",style:"gap:8px"},h("div",{class:"row spread"},h("b",null,recName(x.rec)),del("Remove",function(){S.letters=S.letters.filter(function(y){return y!==x});OPEN[k+"-l"]=true;save();render()},"l"+x.id)),h("div",{class:"fields"},sel(x,"s","Status",REC_ST,{re:1}),tin(x,"due","Letter due",{type:"date",re:1}))))});
+  if(S.recs.length){var pick=h("select",{"aria-label":"Who will write the letter"});S.recs.forEach(function(r){pick.append(h("option",{value:r.id},r.n||"Unnamed recommender"))});
+    b.append(h("div",{class:"row"},h("div",{style:"flex:1;min-width:160px"},pick),h("button",{class:"sm",onclick:function(){if(L.some(function(x){return x.rec===pick.value})){toast("Already requested from "+recName(pick.value));return}var l=newLetter(pick.value);l.ref=ref;OPEN[k+"-l"]=true;save();render()}},"Request a letter")))}
+  else b.append(h("p",{class:"mute sm"},"Add the people who will write your letters first."));
+  b.append(h("p",null,h("a",{class:"link",href:"#recommenders"},S.recs.length?"Manage everyone on the Recommenders tab":"Go to the Recommenders tab")));return b}
+function letterSum(ref){var L=S.letters.filter(function(x){return x.ref===ref});return"Recommendation letters"+(L.length?" ("+L.filter(function(x){return x.s==="Submitted"}).length+" of "+L.length+" submitted)":"")}
 function recCard(r){var k="r"+r.id,L=S.letters.filter(function(x){return x.rec===r.id}),dn=L.filter(function(x){return x.s==="Submitted"}).length;
   var sum=h("summary",null,h("span",{class:"t"},r.n||"Unnamed recommender"),h("span",{class:"pill info"},r.role),L.length?h("span",{class:"pill"+(dn===L.length?" good":"")},dn+" of "+L.length+" submitted"):h("span",{class:"pill"},"No letters yet"));
   var lb=h("div",{class:"list"});L.forEach(function(x){lb.append(letterRow(x))});
