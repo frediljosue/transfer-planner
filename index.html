@@ -160,15 +160,18 @@ function uid(){return Math.random().toString(36).slice(2,9)}
 function clone(x){return JSON.parse(JSON.stringify(x))}
 function defaults(){return{rev:0,unis:[],schol:[],docs:DEF_DOCS.map(function(n){return{id:uid(),n:n,s:"Not started",uses:[]}}),essays:[],aid:DEF_AID.map(function(n){return{id:uid(),n:n,s:"Not started",due:"",uni:"",note:""}}),tasks:[],ach:[],courses:[],recs:[],letters:[],
   profile:{major:"",interests:"",school:"",pathway:"",gpa:"",level:"",goal:"",career:""}}}
-function norm(d){var b=defaults();d=d&&typeof d==="object"?d:{};["unis","schol","docs","essays","aid","tasks","ach","courses","recs","letters"].forEach(function(k){if(!Array.isArray(d[k]))d[k]=b[k]});d.profile=Object.assign({},b.profile,d.profile||{});d.rev=+d.rev||0;
+function isObj(x){return!!x&&typeof x==="object"&&!Array.isArray(x)}
+function norm(d){var b=defaults();d=d&&typeof d==="object"?d:{};["unis","schol","docs","essays","aid","tasks","ach","courses","recs","letters"].forEach(function(k){d[k]=Array.isArray(d[k])?d[k].filter(isObj):b[k]});d.profile=Object.assign({},b.profile,d.profile||{});d.rev=+d.rev||0;
   if(LOCAL_ONLY){var ks=["major","interests","school","pathway","gpa","level","goal","career"],hh=5381;ks.map(function(k){return d.profile[k]}).join("|").split("").forEach(function(c){hh=(hh*33+c.charCodeAt(0))>>>0});if(hh==3606802408)ks.forEach(function(k){d.profile[k]=""})}
   d.essays.forEach(function(e){if(e.ref==null){var w=(e.who||"").toLowerCase(),u=d.unis.filter(function(y){return w&&(y.n||"").toLowerCase()===w})[0],c=d.schol.filter(function(y){return w&&(y.n||"").toLowerCase()===w})[0];e.ref=u?"u:"+u.id:c?"s:"+c.id:""}});
-  d.unis.forEach(function(u){u.reqs=Array.isArray(u.reqs)?u.reqs:[];u.cost=u.cost||{}});d.courses.forEach(function(x){x.uses=Array.isArray(x.uses)?x.uses:[];x.acc=Array.isArray(x.acc)?x.acc:[]});d.docs.forEach(function(x){x.uses=Array.isArray(x.uses)?x.uses:[]});return d}
-function canon(x){return JSON.stringify(x)}
+  d.unis.forEach(function(u){u.reqs=Array.isArray(u.reqs)?u.reqs.filter(isObj):[];u.cost=u.cost||{}});d.courses.forEach(function(x){x.uses=Array.isArray(x.uses)?x.uses:[];x.acc=Array.isArray(x.acc)?x.acc:[]});d.docs.forEach(function(x){x.uses=Array.isArray(x.uses)?x.uses:[]});return d}
+// Key order is ignored: the synced copy can come back with its keys sorted
+function canon(x){return JSON.stringify(x,function(k,v){return isObj(v)?Object.keys(v).sort().reduce(function(o,q){o[q]=v[q];return o},{}):v})}
 
 var LOCAL_ONLY=!(window.claude&&claude.use);
 var S=norm(null),loaded=false,dirty=false,ref=null,timer=null,view="overview",OPEN={},UI={uq:"",ust:"All",sq:"",sst:"All",ssort:"Deadline",tf:"All",eq:"All",ac:"All",aq:"",uc:"All",dq:"All"},UID=0,armed=null,saveFailed=false,mouse=false,pending=false;
-try{var raw=localStorage.getItem(LS);if(raw)S=norm(JSON.parse(raw))}catch(e){}
+var damaged=null,raw=null;try{damaged=localStorage.getItem(LS+"-damaged");raw=localStorage.getItem(LS)}catch(e){}
+if(raw)try{var got=JSON.parse(raw);if(!isObj(got))throw 0;S=norm(got)}catch(e){damaged=raw;try{localStorage.setItem(LS+"-damaged",raw)}catch(x){}}
 
 /* ---------- dom helpers ---------- */
 function h(tag,a){var e=document.createElement(tag);a=a||{};for(var k in a){var v=a[k];if(v==null||v===false)continue;if(k==="class")e.className=v;else if(k.indexOf("on")===0)e[k]=v;else e.setAttribute(k,v===true?"":v)}
@@ -187,7 +190,7 @@ function store(){try{localStorage.setItem(LS,JSON.stringify(S));saveFailed=false
 function localStatus(){return saveFailed?"Not saved. Export a backup now.":"Saved on this device"}
 function save(){dropUndo();dirty=true;S.rev=(S.rev||0)+1;store();status("Saving…");clearTimeout(timer);timer=setTimeout(flush,400)}
 function flush(){if(!ref||!loaded){status(localStatus());dirty=false;return Promise.resolve()}
-  return ref.set(clone(S)).then(function(){dirty=false;status("Saved")}).catch(function(){status("Could not save online. Kept on this device.")})}
+  var rev=S.rev;return ref.set(clone(S)).then(function(){if(S.rev===rev){dirty=false;status("Saved")}}).catch(function(){status("Could not save online. Kept on this device. Trying again.");clearTimeout(timer);timer=setTimeout(flush,10000)})}
 function field(label,el,cls){var id="f"+(++UID);el.id=id;return h("label",{class:"f "+(cls||""),for:id},h("span",null,label),el)}
 // Text and date fields commit on blur, so wait for the click or Tab that caused it before rebuilding the page
 function later(){if(mouse)pending=true;else setTimeout(render,0)}
@@ -198,7 +201,7 @@ function relink(old,v){if(!old||!v||relOptions().indexOf(old)>=0)return;S.tasks.
 // Typing a year fires change at 0002, 0020 and 0203 before 2031
 function partYear(v){return v.charAt(0)==="0"}
 function tin(o,k,label,opt){opt=opt||{};var i=h("input",{type:opt.type||(opt.num?"number":"text"),placeholder:opt.ph||"",list:opt.list||null,min:opt.num?"0":null,step:opt.num?"any":null});i.value=o[k]==null?"":o[k];
-  i.onchange=function(){var v=i.value.trim();if(opt.type==="date"&&partYear(v))return;if(opt.num)v=v===""?"":Math.max(0,Number(v)||0);if(opt.url&&v&&!okUrl(v)){toast("Links must start with https://");v=""; i.value=""}if(opt.req&&!v){i.value=o[k]||"";return}var old=o[k];o[k]=v;if(opt.ren)relink(old,v);save();if(opt.re)later();if(opt.after)opt.after()};return field(label,i,opt.cls)}
+  i.onchange=function(){var v=i.value.trim();if(opt.type==="date"&&partYear(v))return;if(opt.num)v=v===""?"":Math.max(0,Number(v)||0);if(opt.url&&v&&!okUrl(v)){toast("Links must start with https://. Nothing was changed.");i.value=o[k]||"";return}if(opt.req&&!v){i.value=o[k]||"";return}var old=o[k];o[k]=v;if(opt.ren)relink(old,v);save();if(opt.re)later();if(opt.after)opt.after()};return field(label,i,opt.cls)}
 function sel(o,k,label,opts,opt){opt=opt||{};var s=h("select");opts.forEach(function(x){s.append(h("option",{value:x},x))});if(opts.indexOf(o[k])<0)o[k]=opts[0];s.value=o[k];
   s.onchange=function(){o[k]=s.value;save();if(opt.re)render()};return opt.bare?s:field(label,s,opt.cls)}
 function ta(o,k,label,opt){opt=opt||{};var t=h("textarea",{rows:opt.rows||3,placeholder:opt.ph||""});t.value=o[k]||"";t.onchange=function(){o[k]=t.value;save()};t.oninput=function(){if(LOCAL_ONLY){o[k]=t.value;save()}if(opt.live)opt.live(t.value)};return field(label,t,opt.cls||"wide")}
@@ -251,6 +254,8 @@ function backupText(){var n=backupAge();return n===null?"No backup yet.":"Last b
 function backupNote(){var n=backupAge(),out=h("div",{style:"flex:1 1 100%"});
   if(!hasData()||n!==null&&n<30)return h("p",{class:"mute sm"},"Your data is saved only in this browser on this device. "+(hasData()?backupText():""));
   return h("div",{class:"card pad row spread notice"},h("p",{class:"sm"},h("b",null,backupText())," Your data is only in this browser, so clearing it erases everything."),h("button",{class:"pri sm",onclick:function(){exportJson(out)}},"Download backup"),out)}
+function damagedNote(){var out=h("div",{style:"flex:1 1 100%"});return h("div",{class:"card pad row spread notice",style:"margin-bottom:16px"},h("p",{class:"sm"},h("b",null,"Your saved planner could not be read, so the app started empty.")," The unreadable data is kept. Download it, then import your latest backup from My Profile."),
+  h("div",{class:"row"},h("button",{class:"pri sm",onclick:function(){saveFile("transfer-planner-damaged.txt",damaged,out)}},"Download damaged data"),del("Discard it",function(){damaged=null;try{localStorage.removeItem(LS+"-damaged")}catch(e){}render()},"damaged")),out)}
 function dlRow(x){var a=h("a",{class:"link",href:"#"+x.v},"Open");return h("div",{class:"dl"},h("div",{class:"w"},h("b",null,x.label),h("span",null,x.kind+" · "+fmt(x.d))),h("span",{class:"pill "+dtone(x.d,x.done)},rel(x.d)),a)}
 
 function prioItems(){var o=[],add=function(x,kind,label,d,key,view,done){if(x.top&&!done)o.push({kind:kind,label:label,d:d||"",key:key,view:view})};
@@ -294,7 +299,7 @@ function vOverview(){var m=h("div",{class:"list"});window.__lo=LOCAL_ONLY;
 
 function vUnis(){var m=h("div",{class:"list"}),box=h("div",{class:"list"});
   var nin=h("input",{type:"text",list:"schools",placeholder:"University name",id:"newuni","aria-label":"University name"});
-  var addU=function(){var n=nin.value.trim();if(!n)return;var u={id:uid(),n:n,status:"Not started",deadline:"",portal:"",reqs:DEF_REQS.map(function(t){return{t:t,d:false}}),cost:{}};S.unis.push(u);OPEN["u"+u.id]=true;nin.value="";save();render();toast("Added "+n)};
+  var addU=function(){var n=nin.value.trim();if(!n)return;var u={id:uid(),n:n,status:"Not started",deadline:"",portal:"",reqs:DEF_REQS.map(function(t){return{t:t,d:false}}),cost:{}};S.unis.push(u);OPEN["u"+u.id]=true;UI.uq="";UI.ust=UI.uc="All";nin.value="";save();render();toast("Added "+n)};
   nin.onkeydown=function(e){if(e.key==="Enter")addU()};
   m.append(head("Universities","Add the schools you are applying to. Each one has its own checklist."));
   m.append(h("div",{class:"card pad row"},h("div",{style:"flex:1;min-width:200px"},nin),h("button",{class:"pri",onclick:addU},"Add university")));
@@ -500,7 +505,7 @@ function vTasks(){var m=h("div",{class:"list"});m.append(head("Tasks & Deadlines
   var nt=h("input",{type:"text",placeholder:"New task","aria-label":"New task"}),ndI=h("input",{type:"date","aria-label":"Due date"});
   var rs=relSelect("",{"aria-label":"Related to"});
   var ps=h("select",{"aria-label":"Priority"});PRI.forEach(function(o){ps.append(h("option",{value:o},o+" priority"))});ps.value="Medium";
-  var ad=function(){var t=nt.value.trim();if(!t)return;S.tasks.push({id:uid(),t:t,rel:rs.value,due:ndI.value,pri:ps.value,done:false});save();render()};nt.onkeydown=function(e){if(e.key==="Enter")ad()};
+  var ad=function(){var t=nt.value.trim();if(!t)return;S.tasks.push({id:uid(),t:t,rel:rs.value,due:ndI.value,pri:ps.value,done:false});UI.tf="All";save();render()};nt.onkeydown=function(e){if(e.key==="Enter")ad()};
   m.append(h("div",{class:"card pad list",style:"gap:8px"},h("div",{class:"row"},h("div",{style:"flex:1;min-width:200px"},nt),h("button",{class:"pri",onclick:ad},"Add task")),h("div",{class:"row"},h("div",{style:"min-width:160px"},ndI),h("div",{style:"flex:1;min-width:160px"},rs),h("div",{style:"min-width:150px"},ps))));
   var chips=h("div",{class:"chips",role:"group","aria-label":"Filter tasks"});TF.forEach(function(f){var b=h("button",{class:"chip",type:"button","aria-pressed":UI.tf===f?"true":"false"},f);b.onclick=function(){UI.tf=f;render()};chips.append(b)});m.append(chips);
   var po={High:0,Medium:1,Low:2},ls=S.tasks.filter(function(t){var n=days(t.due);if(UI.tf==="Completed")return t.done;if(t.done)return false;if(UI.te===t.id)return true;
@@ -520,7 +525,7 @@ function vProfile(){var m=h("div",{class:"list"});m.append(head("My Profile","Yo
   var out=h("div",{class:"list"});
   var give=function(n,t){saveFile(n,t,out)};
   b.append(h("div",{class:"row"},h("button",{onclick:function(){exportJson(out)}},"Export JSON"),h("button",{onclick:function(){give("transfer-planner-"+today()+".csv",toCsv())}},"Export CSV"),
-    (function(){var f=h("input",{type:"file",accept:".json,application/json",id:"imp",hidden:true,"aria-label":"Import JSON backup"});f.onchange=function(){var file=f.files[0];if(!file)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||typeof d!=="object"||!Array.isArray(d.unis))throw 0;askImport(norm(d),out)}catch(e){toast("That file is not a valid backup")}};r.readAsText(file);f.value=""};
+    (function(){var f=h("input",{type:"file",accept:".json,application/json",id:"imp",hidden:true,"aria-label":"Import JSON backup"});f.onchange=function(){var file=f.files[0];if(!file)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||typeof d!=="object"||!Array.isArray(d.unis))throw 0;var n=norm(d),now=S;S=n;try{Object.keys(VIEWS).forEach(function(v){VIEWS[v]()})}finally{S=now}askImport(n,out)}catch(e){toast("That file is not a valid backup")}};r.readAsText(file);f.value=""};
       var bt=h("button",{onclick:function(){f.click()}},"Import JSON");return h("span",null,bt,f)})()),out);
   m.append(b);
   var opt=function(key,label,list){return h("div",{class:"list"},h("h3",null,label),h("div",{class:"chips"},list.map(function(o){return h("button",{class:"chip",type:"button","aria-pressed":String(LK[key]===o[0]),onclick:function(){setLook(key,o[0])}},o[2]?h("span",{style:"display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:"+o[2]}):null,o[1])})))};
@@ -704,7 +709,7 @@ document.addEventListener("pointerout",function(e){var c=e.target.closest&&e.tar
 function twins(a){var c=a.closest("[data-k]"),k=c&&c.dataset.k,app=document.querySelector(".app"),sig=function(e){return e.tagName+(e.getAttribute("aria-label")||(e.closest("label")||e).textContent)},s=sig(a);
   return function(){var box=k?Array.from(app.querySelectorAll("[data-k]")).filter(function(e){return e.dataset.k===k})[0]:app;return box?Array.from(box.querySelectorAll(a.tagName)).filter(function(e){return sig(e)===s}):[]}}
 function keepFocus(a){var find=twins(a),n=find().indexOf(a);return function(){var e=find()[n];if(!e)return;e.focus({preventScroll:true});try{e.setSelectionRange(a.selectionStart,a.selectionEnd)}catch(x){}}}
-function render(){mood();var y=window.scrollY,v=location.hash.slice(1),was=view,a=document.activeElement;view=VIEWS[v]?v:"overview";
+function render(){drawn=today();mood();var y=window.scrollY,v=location.hash.slice(1),was=view,a=document.activeElement;view=VIEWS[v]?v:"overview";
   var refocus=a&&(a.closest("#nav")||was===view&&a.closest("#main"))?keepFocus(a):null;
   var nav=document.getElementById("nav");nav.textContent="";var br=h("div",{class:"brand"});br.innerHTML=LOGO+"<span>Transfer Planner</span>";nav.append(br);
   nav.className="side"+(UI.menu?" open":"");
@@ -713,24 +718,38 @@ function render(){mood();var y=window.scrollY,v=location.hash.slice(1),was=view,
     nav.append(h("a",{href:"#"+n[0],onclick:function(){showMenu(false)},"aria-current":n[0]===view?"page":null},svg,n[1],n[0]==="tasks"&&od?h("span",{class:"badge"},od):null))});
   nav.append(h("div",{class:"saved",id:"saved"},loaded||!ref?(LOCAL_ONLY?localStatus():"Saved"):"Loading…"));
   var main=document.getElementById("main");main.textContent="";armed=null;
-  if(ref&&!loaded){main.append(h("p",{class:"mute"},"Loading your tracker…"))}else main.append(VIEWS[view]());
+  if(ref&&!loaded){main.append(h("p",{class:"mute"},"Loading your tracker…"))}else{if(damaged)main.append(damagedNote());main.append(VIEWS[view]())}
   if(refocus)refocus();
   window.scrollTo(0,y)}
 function showMenu(on){UI.menu=on;document.getElementById("nav").classList.toggle("open",on);document.querySelector(".menubtn").setAttribute("aria-expanded",String(on))}
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&UI.menu){showMenu(false);document.querySelector(".menubtn").focus()}});
 window.addEventListener("hashchange",function(){UI.menu=false;window.scrollTo(0,0);render()});
 
+/* ---------- text typed but not saved yet ---------- */
+var typed=null,drawn=today();
+document.addEventListener("input",function(e){typed=e.target},true);
+document.addEventListener("change",function(){typed=null},true);
+// Half a date or link is left alone, since saving it would be wrong
+function commit(e){var v=e.value.trim();if(e.onchange&&e.type!=="date"&&!(e.type==="url"&&v&&!okUrl(v)))e.onchange()}
+function leaving(){if(typed&&typed.isConnected)commit(typed);typed=null}
+// Redraw for a reason other than the user's own edit, carrying over what is in the boxes
+function redraw(){var keep=Array.from(document.querySelectorAll("#main input,#main textarea")).filter(function(e){return e===typed||!e.onchange&&!e.oninput&&e.value&&/^(text|date)$/.test(e.type)}).map(function(e){var find=twins(e);return{find:find,n:find().indexOf(e),v:e.value,typed:e===typed}});
+  typed=null;render();keep.forEach(function(k){var e=k.find()[k.n];if(!e)return;e.value=k.v;if(k.typed)commit(e)})}
+function newDay(){if(!document.hidden&&today()!==drawn)redraw()}
+document.addEventListener("visibilitychange",function(){if(document.hidden)leaving();else newDay()});
+window.addEventListener("pagehide",leaving);window.addEventListener("focus",newDay);setInterval(newDay,60000);
+
 /* ---------- boot ---------- */
 if(LOCAL_ONLY&&"serviceWorker"in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(function(){});
 // Another tab saved: take its copy so this tab does not overwrite it later
-if(LOCAL_ONLY)window.addEventListener("storage",function(e){if(e.key!==LS||!e.newValue)return;dropUndo();S=norm(JSON.parse(e.newValue));render()});
+if(LOCAL_ONLY)window.addEventListener("storage",function(e){if(e.key!==LS||!e.newValue)return;adopt(JSON.parse(e.newValue))});
 var dl=document.getElementById("schools");SCHOOLS.forEach(function(n){dl.append(h("option",{value:n}))});
-function adopt(d){var n=norm(d);if(canon(n)!==canon(S)){dropUndo();S=n;try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}return true}return false}
+function adopt(d){var n=norm(d);if(canon(n)===canon(S))return;dropUndo();S=n;redraw()}
 function boot(db){ref=db.doc("tracker-planner/main");var first=true;var fail=setTimeout(function(){if(!loaded){loaded=true;ref=null;render()}},6000);
-  ref.onSnapshot(function(snap){clearTimeout(fail);var el=document.activeElement,typing=el&&/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)&&el.id!=="newuni";
+  ref.onSnapshot(function(snap){clearTimeout(fail);
     if(!snap.exists){if(!loaded){loaded=true;if(S.rev>0){flush()}render()}return}
-    var d=clone(snap.data());if(first){first=false;loaded=true;if((+d.rev||0)>=S.rev){adopt(d)}else{flush()}render();return}
-    if(dirty)return;if(adopt(d)&&!typing)render()},function(){clearTimeout(fail);if(!loaded){loaded=true;ref=null;render()}})}
+    var d=clone(snap.data());if(first){first=false;loaded=true;if((+d.rev||0)>=S.rev){adopt(d);store()}else{flush()}render();return}
+    if(dirty)return;adopt(d);store()},function(){clearTimeout(fail);if(!loaded){loaded=true;ref=null;render()}})}
 render();
 if(window.claude&&claude.use){claude.use("db").then(function(db){if(db)boot(db);else{loaded=true;render()}}).catch(function(){loaded=true;render()})}else loaded=true;
 </script>

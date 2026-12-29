@@ -146,6 +146,75 @@ const checks = {
     assert.deepEqual(sizes, [true, true]);
     await ctx.setOffline(true); await p.reload(); assert.equal(await p.locator("h1").first().textContent(), "Tasks & Deadlines");
   },
+  async "a one-line field survives closing the tab mid-typing"({ open, data }) {
+    const p = await open("aid", true, { aid: [{ id: "f", n: "FAFSA", s: "Not started", note: "" }] });
+    await p.getByLabel("Notes").pressSequentially("call office"); await p.close({ runBeforeUnload: true });
+    assert.equal((await data(await open("aid", false))).aid[0].note, "call office");
+  },
+  async "a bad link keeps the saved one"({ open, data }) {
+    const p = await open("universities", true, { unis: [{ ...seed.unis[0], portal: "https://old.edu" }] });
+    await p.click("summary:has-text('Alpha')"); const f = p.getByLabel("Application portal link");
+    await f.fill("www.new.edu"); await f.press("Tab");
+    assert.equal(await f.inputValue(), "https://old.edu"); assert.equal((await data(p)).unis[0].portal, "https://old.edu");
+    await f.fill(""); await f.press("Tab"); assert.equal((await data(p)).unis[0].portal, "");
+  },
+  async "unreadable saved data is kept and reported"({ open }) {
+    const p = await open("tasks"), bad = '{"unis":[{"n":"MIT"';
+    await p.evaluate(([k, v]) => { localStorage[k] = v; }, [LS, bad]); await p.reload();
+    await p.getByLabel("New task").fill("x"); await p.click("text=Add task"); await p.reload();
+    const [dl] = await Promise.all([p.waitForEvent("download"), p.click("text=Download damaged data")]);
+    assert.equal(fs.readFileSync(await dl.path(), "utf8"), bad);
+    await p.click("text=Discard it"); await p.click("text=Tap again to delete"); await p.reload();
+    assert.equal(await p.locator("text=could not be read").count(), 0);
+  },
+  async "damaged backups are cleaned or refused, never blank the app"({ open, data }) {
+    const p = await open("profile"), before = await data(p);
+    const give = o => p.setInputFiles("#imp", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(o)) });
+    await give({ unis: [], schol: [{ id: "s", n: 5 }, { id: "t", n: 6 }], essays: [{ id: "e", prompt: 7 }] });
+    await p.waitForSelector("text=not a valid backup"); assert.deepEqual(await data(p), before);
+    await give({ unis: [null], schol: [null, { id: "s", n: "Kept" }] }); await p.click("text=Replace my data"); await p.reload();
+    assert.deepEqual((await data(p)).schol.map(x => x.n), ["Kept"]); assert.ok(await p.locator("#main h1").count());
+  },
+  async "a save in another tab keeps half-typed text here"({ open, data }) {
+    const add = async t => { const b = await open("tasks", false); await b.getByLabel("New task").fill(t); await b.click("text=Add task"); };
+    const a = await open("universities"); await a.locator("#newuni").pressSequentially("half"); await add("one");
+    await a.waitForFunction(() => S.tasks.length === 1); await a.keyboard.type(" typed");
+    assert.equal(await a.inputValue("#newuni"), "half typed");
+    await a.fill("#newuni", ""); await a.evaluate(() => { OPEN.ua = OPEN["ua-e"] = true; render(); });
+    const f = a.locator('[data-k="ua"]').getByLabel("Recommendation letters"); assert.ok(await f.isVisible());
+    await f.pressSequentially("Dr. L"); await add("two"); await a.waitForFunction(() => S.tasks.length === 2);
+    const d = await data(a); assert.deepEqual([d.unis[0].recs, d.tasks.length], ["Dr. L", 2]);
+  },
+  async "dates refresh on a new day"({ open }) {
+    const p = await open("overview"); await p.clock.install({ time: new Date("2030-01-01T22:00:00") });
+    await p.goto(p.url().split("#")[0] + "#tasks"); await p.reload();
+    await p.evaluate(() => { S.tasks.push({ id: "t", t: "X", rel: "", due: "2030-01-02", pri: "Low", done: false }); save(); render(); });
+    assert.match(await p.textContent('[data-k="tt"]'), /tomorrow/);
+    await p.clock.fastForward("30:00:00"); assert.match(await p.textContent('[data-k="tt"]'), /1 day overdue/);
+  },
+  async "a new school or task shows even when a filter is on"({ open }) {
+    const p = await open("universities"); await p.getByLabel("Filter by status").selectOption("Submitted");
+    await p.fill("#newuni", "NewU"); await p.click("text=Add university"); assert.equal(await p.locator("summary:has-text('NewU')").count(), 1);
+    await p.click('#nav a[href="#tasks"]'); await p.click(".chip:has-text('Completed')");
+    await p.getByLabel("New task").fill("Fresh"); await p.click("text=Add task"); assert.equal(await p.locator('.dl:has-text("Fresh")').count(), 1);
+  },
+  async "synced version: another device's update keeps typed text, and failed saves retry"({ open, ctx }) {
+    await ctx.addInitScript(() => {
+      let doc = null, cb; const sort = v => Array.isArray(v) ? v.map(sort) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sort(v[k])])) : v;
+      window.push = d => { doc = sort(d); cb({ exists: true, data: () => doc }); }; window.remote = () => doc;
+      window.claude = { use: n => Promise.resolve(n !== "db" ? null : { doc: () => ({
+        set: d => window.offline ? Promise.reject(Error("x")) : (push(JSON.parse(JSON.stringify(d))), Promise.resolve()),
+        onSnapshot: f => { cb = f; setTimeout(() => f({ exists: !!doc, data: () => doc })); } }) }) };
+    });
+    const p = await open("essays"); await p.waitForFunction(() => remote());
+    await p.click("summary:has-text('Why')"); const t = p.getByLabel("Essay draft"); await t.pressSequentially("mine");
+    await p.evaluate(() => { const d = JSON.parse(JSON.stringify(remote())); d.rev++; d.tasks.push({ id: "z", t: "phone", rel: "", due: "", pri: "Low", done: false }); push(d); });
+    await p.keyboard.type(" too"); await t.blur();
+    await p.waitForFunction(() => remote().essays[0].text === "mine too" && remote().tasks.length === 1);
+    await p.clock.install(); await p.evaluate(() => { window.offline = true; S.profile.major = "Bio"; save(); });
+    await p.clock.fastForward(1000); await p.evaluate(() => { window.offline = false; }); await p.clock.fastForward(11000);
+    await p.waitForFunction(() => remote().profile.major === "Bio");
+  },
   async "every tab opens without errors"({ open }) {
     const p = await open("overview"), errs = []; p.on("pageerror", e => errs.push(e.message));
     for (const v of await p.evaluate(() => Object.keys(VIEWS))) { await p.click(`#nav a[href="#${v}"]`); await p.waitForSelector("#main h1"); }
