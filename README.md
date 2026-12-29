@@ -25,7 +25,8 @@ Everything you type is saved in your own browser on your own device. There is no
 
 - Clearing your browser data erases your planner.
 - Your phone and your laptop each keep a separate copy.
-- Go to **My Profile** and use **Export JSON** now and then. Overview reminds you when your last backup is 30 days old. Use **Import JSON** to restore a backup or move to another device. It asks before replacing what you have. **Export CSV** gives you a spreadsheet.
+- Go to **My Profile** and use **Export JSON** now and then. Overview reminds you when your last backup is 30 days old. Use **Import JSON** to restore a backup or move to another device. It asks before replacing what you have.
+- Deleted something by accident? Press **Undo** within 10 seconds, before you change anything else. **Export CSV** gives you a spreadsheet.
 
 ## What it does not do
 
@@ -34,6 +35,8 @@ Everything you type is saved in your own browser on your own device. There is no
 
 ## Use it offline
 
-The whole app is the single file `index.html`. Open it in a browser and it works without a server.
+Add the planner to your phone's home screen or install it on your computer, and it opens without a connection after the first visit. **My Profile** has the steps. On iPhone the installed app keeps its own copy of your data, so export a backup in Safari and import it in the app.
+
+You can also download the single file `index.html` and open it in a browser. It works without a server.
 
 The page loads one font from Google Fonts. Delete that one `<link>` line in `index.html` if you want it to make no outside request. It still works in a system font.
