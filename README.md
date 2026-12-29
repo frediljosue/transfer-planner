@@ -7,7 +7,7 @@ A free planner for college transfer applications. Keep your universities, schola
 ## What it does
 
 - **Overview:** overall progress, counts by status, what needs attention in the next 7 days, and what is coming up.
-- **Universities:** one card per school with status, Dream or Reach, Match or Safety label, deadline, portal link and a requirements checklist you can edit. Each card also holds that school's essays, recommendations, transcripts, SAT or ACT requirement, transfer credit notes, aid and fee details.
+- **Universities:** one card per school with a name you can change, status including Waitlisted and Enrolled, Dream or Reach, Match or Safety label, deadline, portal link and a requirements checklist you can edit. Each card also holds that school's essays, recommendations, transcripts, SAT or ACT requirement, transfer credit notes, aid and fee details.
 - **Scholarships:** amount, deadline, eligibility, GPA, residency, need, documents, essay and status, with search, filter and sort.
 - **Courses:** the courses you still need, like Calculus 3 or Chemistry 2, next to the ones you finished. Mark which universities require each course and which accepted the credit, and see what is still outstanding for your applications.
 - **Documents:** one reusable checklist, with each document marked for the universities it is used for.
@@ -15,7 +15,7 @@ A free planner for college transfer applications. Keep your universities, schola
 - **Recommenders:** the people writing your letters. Track who you asked, for which university or scholarship, the status, how long you have been waiting and when each letter is due.
 - **Achievements:** a private list of your research, awards and projects with dates, roles and links. Pin your best ones, search and filter them, then copy the list into an application.
 - **Financial Aid:** FAFSA, CSS Profile and other aid items, plus a cost comparison that shows net cost per year.
-- **Tasks and Deadlines:** filters for Today, This week, Upcoming and Completed. Overdue items turn red and items due within 7 days turn amber.
+- **Tasks and Deadlines:** filters for Today, This week, Upcoming and Completed. Press Edit to change a task. Overdue items turn red and items due within 7 days turn amber.
 - **Calendar:** a month view of every deadline, with one click Add to Google Calendar links and a downloadable calendar file for your phone, Google Calendar, Apple Calendar or Outlook.
 - **My Profile:** your major, GPA, transfer goal and career goal.
 
@@ -25,7 +25,7 @@ Everything you type is saved in your own browser on your own device. There is no
 
 - Clearing your browser data erases your planner.
 - Your phone and your laptop each keep a separate copy.
-- Go to **My Profile** and use **Export JSON** now and then. Use **Import JSON** to restore a backup or move to another device. **Export CSV** gives you a spreadsheet.
+- Go to **My Profile** and use **Export JSON** now and then. Overview reminds you when your last backup is 30 days old. Use **Import JSON** to restore a backup or move to another device. It asks before replacing what you have. **Export CSV** gives you a spreadsheet.
 
 ## What it does not do
 
