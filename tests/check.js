@@ -108,6 +108,44 @@ const checks = {
     assert.equal(await p.locator(".stat", { hasText: "Submitted or later" }).locator("b").textContent(), "2");
     assert.deepEqual(await p.evaluate(() => [overdueCount(), prioItems().length]), [0, 0]);
   },
+  async "undo brings back a deleted university with all its links"({ open, data }) {
+    const p = await open("universities", true, { courses: [{ id: "c", n: "Calc", s: "Still needed", uses: ["a"], acc: [] }] }), before = await data(p);
+    await p.click("summary:has-text('Alpha')"); await p.click('[data-k="ua"] >> text=Delete university'); await p.click("text=Tap again to delete");
+    assert.equal((await data(p)).essays[0].ref, "");
+    await p.click("text=Undo"); const after = await data(p);
+    assert.deepEqual([after.unis[0].n, after.essays[0].ref, after.courses[0].uses, after.unis.length], ["Alpha", "u:a", ["a"], before.unis.length]);
+  },
+  async "undo is withdrawn after another change"({ open }) {
+    const p = await open("tasks", true, { tasks: [{ id: "t", t: "Old", rel: "", due: "", pri: "Low", done: false }] });
+    await p.click('[data-k="tt"] >> text=Delete'); await p.click("text=Tap again to delete"); await p.waitForSelector(".undo");
+    await p.getByLabel("New task").fill("New"); await p.click("text=Add task");
+    assert.equal(await p.locator(".undo").isVisible(), false);
+  },
+  async "undo reverses an import"({ open, data }) {
+    const p = await open("profile");
+    await p.setInputFiles("#imp", { name: "b.json", mimeType: "application/json", buffer: Buffer.from('{"unis":[]}') });
+    await p.click("text=Replace my data"); assert.equal((await data(p)).unis.length, 0);
+    await p.click(".undo"); assert.equal((await data(p)).unis.length, 2);
+    assert.ok(await p.locator("text=No backup yet").count());
+  },
+  async "the phone menu opens, navigates and closes"({ open }) {
+    const p = await open("overview"); await p.setViewportSize({ width: 390, height: 760 });
+    const link = p.locator('#nav a[href="#calendar"]');
+    assert.equal(await link.isVisible(), false);
+    await p.click(".menubtn");
+    await p.waitForTimeout(300); assert.match(await p.locator(".menubtn").evaluate(b => getComputedStyle(b).backgroundColor), /0\.12/); // stays readable while pressed
+    await p.keyboard.press("Escape"); assert.equal(await link.isVisible(), false);
+    await p.click(".menubtn"); await link.click(); await p.waitForSelector("h1:has-text('Calendar')");
+    assert.equal(await link.isVisible(), false);
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  },
+  async "the app opens offline after one visit, and its icons load"({ open, ctx }) {
+    const p = await open("tasks");
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    const sizes = await p.evaluate(async () => { const m = await (await fetch("manifest.webmanifest")).json(); return Promise.all(m.icons.map(async i => { const b = await createImageBitmap(await (await fetch(i.src)).blob()); return b.width + "x" + b.height === i.sizes; })); });
+    assert.deepEqual(sizes, [true, true]);
+    await ctx.setOffline(true); await p.reload(); assert.equal(await p.locator("h1").first().textContent(), "Tasks & Deadlines");
+  },
   async "every tab opens without errors"({ open }) {
     const p = await open("overview"), errs = []; p.on("pageerror", e => errs.push(e.message));
     for (const v of await p.evaluate(() => Object.keys(VIEWS))) { await p.click(`#nav a[href="#${v}"]`); await p.waitForSelector("#main h1"); }
@@ -115,8 +153,12 @@ const checks = {
   },
 };
 (async () => {
-  const html = fs.readFileSync(path.join(__dirname, "../index.html"));
-  const srv = http.createServer((q, r) => { r.setHeader("content-type", "text/html"); r.end(html); }).listen(0);
+  const types = { html: "text/html", js: "text/javascript", png: "image/png", webmanifest: "application/manifest+json" };
+  const srv = http.createServer((q, r) => { 
+    const f = path.basename(new URL(q.url, "http://x").pathname) || "index.html", full = path.join(__dirname, "..", f);
+    if (!fs.existsSync(full)) { r.statusCode = 404; return r.end(); }
+    r.setHeader("content-type", types[f.split(".").pop()] || "text/plain"); r.end(fs.readFileSync(full));
+  }).listen(0);
   const url = "http://localhost:" + srv.address().port + "/", browser = await chromium.launch();
   let bad = 0;
   await Promise.all(Object.entries(checks).map(async ([name, fn]) => {
