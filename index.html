@@ -137,12 +137,13 @@ function applyLook(){var r=document.documentElement;if(LK.theme!=="auto"){r.setA
   c=":root{"+L+"}@media (prefers-color-scheme:dark){:root:not([data-theme=\"light\"]){"+D+"}}:root[data-theme=\"dark\"]{"+D+"}"}st.textContent=c}
 function setLook(k,v){LK[k]=v;try{localStorage.setItem(LKEY,JSON.stringify(LK))}catch(e){}applyLook();render()}
 applyLook();
-var UNI_ST=["Not started","In progress","Submitted","Awaiting decision","Accepted","Rejected"];
+var UNI_ST=["Not started","In progress","Submitted","Awaiting decision","Waitlisted","Accepted","Enrolled","Rejected"];
+function uniSent(u){return u.status!=="Not started"&&u.status!=="In progress"}
 var SCH_ST=["Researching","Eligible","Need to apply","In progress","Submitted","Awarded","Not eligible"];
 var DOC_ST=["Not started","In progress","Ready","Submitted"];
 var ESS_ST=["Not started","Brainstorming","Drafting","Reviewing","Completed"];
 var AID_ST=["Not started","In progress","Submitted","Received"];
-var TONE={"In progress":"info","Brainstorming":"info","Drafting":"info","Eligible":"info","Submitted":"good","Ready":"good","Completed":"good","Accepted":"good","Awarded":"good","Received":"good","Awaiting decision":"warn","Reviewing":"warn","Need to apply":"warn","Rejected":"bad","Not eligible":"bad","Asked":"warn","Agreed":"info","Declined":"bad","Still needed":"warn","Dream or Reach":"warn","Match":"info","Safety":"good"};
+var TONE={"In progress":"info","Brainstorming":"info","Drafting":"info","Eligible":"info","Submitted":"good","Ready":"good","Completed":"good","Accepted":"good","Awarded":"good","Received":"good","Awaiting decision":"warn","Waitlisted":"warn","Enrolled":"good","Reviewing":"warn","Need to apply":"warn","Rejected":"bad","Not eligible":"bad","Asked":"warn","Agreed":"info","Declined":"bad","Still needed":"warn","Dream or Reach":"warn","Match":"info","Safety":"good"};
 var REC_ST=["Not asked","Asked","Agreed","Submitted","Declined"],REC_ROLES=["Professor","Advisor","Mentor","Employer or supervisor","Counselor","Other"],CRS_ST=["Still needed","In progress","Completed"],CHANCE=["Not set","Dream or Reach","Match","Safety"];
 var DEF_REQS=["Application form","Application fee or fee waiver","College transcripts","Essays","Recommendation letters","Test scores, if required","Financial aid forms","Transfer credit evaluation"];
 var DEF_DOCS=["Official transcripts","Unofficial transcripts","College transcripts","High school transcripts","Resume","Personal statement","Transfer essays","Recommendation letters","Financial aid documents","Proof of residency, if required","Test scores, if required","Other supporting documents"];
@@ -180,10 +181,12 @@ function field(label,el,cls){var id="f"+(++UID);el.id=id;return h("label",{class
 function later(){if(mouse)pending=true;else setTimeout(render,0)}
 document.addEventListener("mousedown",function(){mouse=true},true);
 document.addEventListener("mouseup",function(){mouse=false;if(pending){pending=false;setTimeout(render,0)}},true);
+// Tasks and aid items store a school or scholarship by name, so a rename has to reach them
+function relink(old,v){if(!old||!v||relOptions().indexOf(old)>=0)return;S.tasks.forEach(function(t){if(t.rel===old)t.rel=v});S.aid.forEach(function(x){if(x.uni===old)x.uni=v})}
 // Typing a year fires change at 0002, 0020 and 0203 before 2031
 function partYear(v){return v.charAt(0)==="0"}
 function tin(o,k,label,opt){opt=opt||{};var i=h("input",{type:opt.type||(opt.num?"number":"text"),placeholder:opt.ph||"",list:opt.list||null,min:opt.num?"0":null,step:opt.num?"any":null});i.value=o[k]==null?"":o[k];
-  i.onchange=function(){var v=i.value.trim();if(opt.type==="date"&&partYear(v))return;if(opt.num)v=v===""?"":Math.max(0,Number(v)||0);if(opt.url&&v&&!okUrl(v)){toast("Links must start with https://");v=""; i.value=""}o[k]=v;save();if(opt.re)later();if(opt.after)opt.after()};return field(label,i,opt.cls)}
+  i.onchange=function(){var v=i.value.trim();if(opt.type==="date"&&partYear(v))return;if(opt.num)v=v===""?"":Math.max(0,Number(v)||0);if(opt.url&&v&&!okUrl(v)){toast("Links must start with https://");v=""; i.value=""}if(opt.req&&!v){i.value=o[k]||"";return}var old=o[k];o[k]=v;if(opt.ren)relink(old,v);save();if(opt.re)later();if(opt.after)opt.after()};return field(label,i,opt.cls)}
 function sel(o,k,label,opts,opt){opt=opt||{};var s=h("select");opts.forEach(function(x){s.append(h("option",{value:x},x))});if(opts.indexOf(o[k])<0)o[k]=opts[0];s.value=o[k];
   s.onchange=function(){o[k]=s.value;save();if(opt.re)render()};return opt.bare?s:field(label,s,opt.cls)}
 function ta(o,k,label,opt){opt=opt||{};var t=h("textarea",{rows:opt.rows||3,placeholder:opt.ph||""});t.value=o[k]||"";t.onchange=function(){o[k]=t.value;save()};t.oninput=function(){if(LOCAL_ONLY){o[k]=t.value;save()}if(opt.live)opt.live(t.value)};return field(label,t,opt.cls||"wide")}
@@ -210,7 +213,7 @@ function unitName(x){return x.unit==="Characters"?"characters":"words"}
 /* ---------- derived data ---------- */
 function progress(u){var t=u.reqs.length,d=u.reqs.filter(function(r){return r.d}).length;return{t:t,d:d,p:t?Math.round(d*100/t):0}}
 function allDeadlines(){var o=[];
-  S.unis.forEach(function(u){if(u.deadline)o.push({id:u.id,d:u.deadline,label:nm(u)+" application",kind:"University",v:"universities",done:u.status!=="Not started"&&u.status!=="In progress"})});
+  S.unis.forEach(function(u){if(u.deadline)o.push({id:u.id,d:u.deadline,label:nm(u)+" application",kind:"University",v:"universities",done:uniSent(u)})});
   S.schol.forEach(function(x){if(x.deadline)o.push({id:x.id,d:x.deadline,label:nm(x,"Scholarship"),kind:"Scholarship",v:"scholarships",done:["Submitted","Awarded","Not eligible"].indexOf(x.status)>=0})});
   S.essays.forEach(function(x){if(x.due)o.push({id:x.id,d:x.due,label:owner(x)+" essay",kind:"Essay",v:"essays",done:x.s==="Completed"})});
   S.aid.forEach(function(x){if(x.due)o.push({id:x.id,d:x.due,label:x.n+(x.uni?" for "+x.uni:""),kind:"Financial aid",v:"aid",done:x.s==="Submitted"||x.s==="Received"})});
@@ -225,14 +228,21 @@ function relOptions(){return["None"].concat(S.unis.map(function(u){return nm(u,"
 function head(title,sub,right){return h("div",{class:"head"},h("div",null,h("h1",null,title),sub&&h("p",{class:"mute"},sub)),right)}
 function empty(title,text,btn){return h("div",{class:"card empty"},h("b",null,title),h("p",null,text),btn&&h("p",{style:"margin-top:12px"},btn))}
 function go(v){location.hash=v}
-function saveFile(name,text,out,type){(window.claude&&claude.use?claude.use("downloads"):Promise.resolve(null)).then(function(dl){
-    if(dl)return dl.save({filename:name,data:text}).then(function(){toast("Saved "+name)});
-    var u=URL.createObjectURL(new Blob([text],{type:type||"text/plain"})),a=h("a",{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);toast("Downloaded "+name)})
+function saveFile(name,text,out,type,ok){(window.claude&&claude.use?claude.use("downloads"):Promise.resolve(null)).then(function(dl){
+    if(dl)return dl.save({filename:name,data:text}).then(function(){toast("Saved "+name);if(ok)ok()});
+    var u=URL.createObjectURL(new Blob([text],{type:type||"text/plain"})),a=h("a",{href:u,download:name});document.body.append(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},4000);toast("Downloaded "+name);if(ok)ok()})
   .catch(function(e){out.textContent="";if(e&&e.code==="declined")return;if(typeof text!=="string"){out.append(h("p",{class:"mute sm"},"Downloads are not available in this view. Open the page in your browser and try again."));return}var t=h("textarea",{rows:8,readonly:true,"aria-label":"Copy this text"});t.value=text;out.append(h("p",{class:"mute sm"},"Downloads are not available here. Copy this text and save it in a file named "+name+"."),t);t.select()})}
+function exportJson(out){saveFile("transfer-planner-"+today()+".json",JSON.stringify(S,null,2),out,"application/json",function(){setLook("backup",today())})}
+function hasData(){return["unis","schol","essays","tasks","ach","courses","recs","letters"].some(function(k){return S[k].length})}
+function backupAge(){return LK.backup?Math.max(0,-days(LK.backup)):null}
+function backupText(){var n=backupAge();return n===null?"No backup yet.":"Last backup: "+(n===0?"today":n===1?"1 day ago":n+" days ago")+"."}
+function backupNote(){var n=backupAge(),out=h("div",{style:"flex:1 1 100%"});
+  if(!hasData()||n!==null&&n<30)return h("p",{class:"mute sm"},"Your data is saved only in this browser on this device. "+(hasData()?backupText():""));
+  return h("div",{class:"card pad row spread notice"},h("p",{class:"sm"},h("b",null,backupText())," Your data is only in this browser, so clearing it erases everything."),h("button",{class:"pri sm",onclick:function(){exportJson(out)}},"Download backup"),out)}
 function dlRow(x){var a=h("a",{class:"link",href:"#"+x.v},"Open");return h("div",{class:"dl"},h("div",{class:"w"},h("b",null,x.label),h("span",null,x.kind+" · "+fmt(x.d))),h("span",{class:"pill "+dtone(x.d,x.done)},rel(x.d)),a)}
 
 function prioItems(){var o=[],add=function(x,kind,label,d,key,view,done){if(x.top&&!done)o.push({kind:kind,label:label,d:d||"",key:key,view:view})};
-  S.unis.forEach(function(x){add(x,"University",nm(x,"University"),x.deadline,"u"+x.id,"universities",["Submitted","Awaiting decision","Accepted","Rejected"].indexOf(x.status)>=0)});
+  S.unis.forEach(function(x){add(x,"University",nm(x,"University"),x.deadline,"u"+x.id,"universities",uniSent(x))});
   S.schol.forEach(function(x){add(x,"Scholarship",nm(x,"Scholarship"),x.deadline,"s"+x.id,"scholarships",["Submitted","Awarded","Not eligible"].indexOf(x.status)>=0)});
   S.essays.forEach(function(x){add(x,"Essay",owner(x)+": "+(x.prompt?x.prompt.slice(0,50)+(x.prompt.length>50?"\u2026":""):"Untitled essay"),x.due,"e"+x.id,"essays",x.s==="Completed")});
   S.tasks.forEach(function(x){add(x,"Task",x.t,x.due,"","tasks",x.done)});
@@ -246,7 +256,7 @@ function vOverview(){var m=h("div",{class:"list"});window.__lo=LOCAL_ONLY;
   var nxt=allDeadlines().filter(function(x){return!x.done})[0];
   m.append(h("div",{class:"hero full"},h("div",null,h("p",{class:"kick"},"Transfer Planner"),h("h1",null,"Overview"),h("p",null,sub||"Every deadline, essay, letter and course in one place.")),h("div",{class:"herobot"},h("div",{class:"next"},h("small",null,"Next deadline"),h("b",null,nxt?nxt.label:"Nothing scheduled yet"),h("span",{class:"pill"},nxt?fmt(nxt.d)+" · "+rel(nxt.d):"Add a deadline to start")),h("button",{class:"scrollbtn",type:"button",onclick:function(){var t=this.closest(".hero").nextElementSibling;if(t)t.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion:reduce)").matches?"auto":"smooth",block:"start"})}},"See your plan \u2193"))));
   if(LOCAL_ONLY&&!LK.seen)m.append(h("div",{class:"card pad row spread notice"},h("p",{class:"sm"},"Welcome. Everything you enter is saved only in this browser on this device. Open My Profile to download a backup and learn how to move your data to another device."),h("div",{class:"row"},h("button",{class:"pri sm",onclick:function(){setLook("seen",1);location.hash="profile"}},"Open My Profile"),h("button",{class:"sm",onclick:function(){setLook("seen",1)}},"Got it"))));
-  if(LOCAL_ONLY&&LK.seen)m.append(h("p",{class:"mute sm"},"Your data is saved only in this browser on this device. Export a backup from My Profile now and then."));
+  if(LOCAL_ONLY&&LK.seen)m.append(backupNote());
   if(!S.unis.length&&!S.schol.length){m.append(empty("Start with your first university","Add a university and its checklist appears here with your deadlines and progress.",h("button",{class:"pri",onclick:function(){go("universities")}},"Add a university")));return m}
   var pri=prioItems();if(pri.length){var pb=h("div",{class:"card pad"},h("div",{class:"row spread"},h("h2",null,"\u2605 Your priorities"),h("span",{class:"pill warn"},pri.length)),h("p",{class:"mute sm",style:"margin:4px 0 8px"},"Items you starred. Tap the star on any card to add or remove one."));
     pri.slice(0,8).forEach(function(x){pb.append(h("div",{class:"dl"},h("div",{class:"w"},h("b",null,x.label),h("span",null,x.kind)),x.d?dchip(x.d,false):null,h("button",{class:"sm",type:"button",onclick:function(){if(x.key)OPEN[x.key]=true;go(x.view)}},"Open")))});
@@ -257,7 +267,7 @@ function vOverview(){var m=h("div",{class:"list"});window.__lo=LOCAL_ONLY;
   m.append(h("div",{class:"grid g4"},
     h("div",{class:"card stat"},h("b",null,S.unis.length),h("span",null,"Universities")),
     h("div",{class:"card stat"},h("b",null,by(function(u){return u.status==="In progress"})),h("span",null,"In progress")),
-    h("div",{class:"card stat"},h("b",null,by(function(u){return["Submitted","Awaiting decision","Accepted","Rejected"].indexOf(u.status)>=0})),h("span",null,"Submitted or later")),
+    h("div",{class:"card stat"},h("b",null,by(uniSent)),h("span",null,"Submitted or later")),
     h("div",{class:"card stat"},h("b",null,by(function(u){return u.status==="Not started"})),h("span",null,"Not started")),
     h("div",{class:"card stat"},h("b",null,sch.length),h("span",null,"Scholarships tracking"+(pot?" · $"+pot.toLocaleString():"")))));
   if(S.unis.length){var cc=function(c){return S.unis.filter(function(u){return(u.chance||"Not set")===c}).length},nl=cc("Not set");
@@ -286,9 +296,9 @@ function vUnis(){var m=h("div",{class:"list"}),box=h("div",{class:"list"});
   draw();m.append(box);return m}
 
 function uniCard(u){var p=progress(u),k="u"+u.id;
-  var sum=h("summary",null,star(u),h("span",{class:"t"},nm(u)),pill(u.status),(u.chance&&u.chance!=="Not set"?pill(u.chance):null),dchip(u.deadline,u.status!=="Not started"&&u.status!=="In progress"),h("span",{class:"pill flat"},p.d+"/"+p.t+" done"),(function(){var e=S.essays.filter(function(x){return x.ref==="u:"+u.id});return e.length?h("span",{class:"pill flat"},e.filter(function(x){return x.s==="Completed"}).length+"/"+e.length+" essays"):null})());
+  var sum=h("summary",null,star(u),h("span",{class:"t"},nm(u)),pill(u.status),(u.chance&&u.chance!=="Not set"?pill(u.chance):null),dchip(u.deadline,uniSent(u)),h("span",{class:"pill flat"},p.d+"/"+p.t+" done"),(function(){var e=S.essays.filter(function(x){return x.ref==="u:"+u.id});return e.length?h("span",{class:"pill flat"},e.filter(function(x){return x.s==="Completed"}).length+"/"+e.length+" essays"):null})());
   var body=h("div",{class:"body"});
-  body.append(h("div",{class:"fields"},sel(u,"status","Application status",UNI_ST,{re:1}),sel(u,"chance","Admission chances",CHANCE,{re:1}),tin(u,"deadline","Application deadline",{type:"date",re:1}),tin(u,"portal","Application portal link",{type:"url",ph:"https://",url:1,re:1})));
+  body.append(h("div",{class:"fields"},tin(u,"n","University name",{list:"schools",req:1,ren:1,re:1}),sel(u,"status","Application status",UNI_ST,{re:1}),sel(u,"chance","Admission chances",CHANCE,{re:1}),tin(u,"deadline","Application deadline",{type:"date",re:1}),tin(u,"portal","Application portal link",{type:"url",ph:"https://",url:1,re:1})));
   if(okUrl(u.portal||""))body.append(h("p",null,h("a",{class:"link",href:u.portal,target:"_blank",rel:"noopener"},"Open application portal")));
   body.append(h("div",{class:"bar"},h("i",{style:"width:"+p.p+"%"})));
   var rq=h("div",{class:"list"});u.reqs.forEach(function(r,i){var c=h("input",{type:"checkbox","aria-label":"Done"});c.checked=!!r.d;c.onchange=function(){r.d=c.checked;save();render()};
@@ -331,7 +341,7 @@ function vSchol(){var m=h("div",{class:"list"}),box=h("div",{class:"list"});
   draw();m.append(box);return m}
 function scholCard(x){var k="s"+x.id,fin=["Submitted","Awarded","Not eligible"].indexOf(x.status)>=0;
   var sum=h("summary",null,star(x),h("span",{class:"t"},nm(x,"New scholarship")),x.amount!==""&&x.amount!=null?h("span",{class:"pill"},"$"+(+x.amount).toLocaleString()):null,pill(x.status),dchip(x.deadline,fin));
-  var body=h("div",{class:"body"},h("div",{class:"fields"},tin(x,"n","Scholarship name",{re:1}),tin(x,"amount","Award amount ($)",{num:1,re:1}),tin(x,"deadline","Application deadline",{type:"date",re:1}),sel(x,"status","Status",SCH_ST,{re:1}),tin(x,"link","Application link",{type:"url",ph:"https://",url:1,re:1})));
+  var body=h("div",{class:"body"},h("div",{class:"fields"},tin(x,"n","Scholarship name",{ren:1,re:1}),tin(x,"amount","Award amount ($)",{num:1,re:1}),tin(x,"deadline","Application deadline",{type:"date",re:1}),sel(x,"status","Status",SCH_ST,{re:1}),tin(x,"link","Application link",{type:"url",ph:"https://",url:1,re:1})));
   if(okUrl(x.link||""))body.append(h("p",null,h("a",{class:"link",href:x.link,target:"_blank",rel:"noopener"},"Open application")));
   body.append(details(k+"-q","sub",h("summary",null,"Eligibility"),h("div",{class:"in"},h("div",{class:"fields"},ta(x,"elig","Eligibility requirements",{rows:2}),tin(x,"gpa","GPA requirement",{ph:"For example, 3.0"}),tin(x,"res","Citizenship or residency",{}),tin(x,"need","Financial need requirement",{})))));
   body.append(details(k+"-d","sub",h("summary",null,"Documents and essay"),h("div",{class:"in"},h("div",{class:"fields"},ta(x,"docs","Required documents",{rows:2}),ta(x,"essay","Essay requirements",{rows:2,ph:"Prompt and word or character limit"}),ta(x,"notes","Notes",{rows:2})))));
@@ -469,31 +479,36 @@ function vAid(){var m=h("div",{class:"list"});m.append(head("Financial Aid","For
     c.append(h("div",{class:"tbl"},h("table",null,h("thead",null,h("tr",null,h("th",null,"University"),h("th",null,"Tuition"),h("th",null,"Housing, books, other"),h("th",null,"Total cost"),h("th",null,"Grants and scholarships"),h("th",null,"Net cost"))),tb)),h("p",{class:"mute sm"},"The lowest net cost is highlighted once two schools have numbers."));upd()}
   m.append(c);return m}
 
+function relSelect(v,attrs){var s=h("select",attrs),os=relOptions();if(v&&os.indexOf(v)<0)os.push(v);os.forEach(function(o){s.append(h("option",{value:o==="None"?"":o},o==="None"?"No related item":o))});s.value=v||"";return s}
+var PRI=["High","Medium","Low"];
+function taskEdit(t){var rs=relSelect(t.rel);rs.onchange=function(){t.rel=rs.value;save();render()};
+  return h("div",{class:"fields",style:"flex:1 1 100%"},tin(t,"t","Task",{req:1,re:1}),tin(t,"due","Due date",{type:"date",re:1}),field("Related to",rs),sel(t,"pri","Priority",PRI,{re:1}))}
 var TF=["All","Today","This week","Upcoming","Completed"];
 function vTasks(){var m=h("div",{class:"list"});m.append(head("Tasks & Deadlines","Overdue items are red. Anything due within 7 days is amber."));
   var nt=h("input",{type:"text",placeholder:"New task","aria-label":"New task"}),ndI=h("input",{type:"date","aria-label":"Due date"});
-  var rs=h("select",{"aria-label":"Related to"});relOptions().forEach(function(o){rs.append(h("option",{value:o==="None"?"":o},o==="None"?"No related item":o))});
-  var ps=h("select",{"aria-label":"Priority"});["High","Medium","Low"].forEach(function(o){ps.append(h("option",{value:o},o+" priority"))});ps.value="Medium";
+  var rs=relSelect("",{"aria-label":"Related to"});
+  var ps=h("select",{"aria-label":"Priority"});PRI.forEach(function(o){ps.append(h("option",{value:o},o+" priority"))});ps.value="Medium";
   var ad=function(){var t=nt.value.trim();if(!t)return;S.tasks.push({id:uid(),t:t,rel:rs.value,due:ndI.value,pri:ps.value,done:false});save();render()};nt.onkeydown=function(e){if(e.key==="Enter")ad()};
   m.append(h("div",{class:"card pad list",style:"gap:8px"},h("div",{class:"row"},h("div",{style:"flex:1;min-width:200px"},nt),h("button",{class:"pri",onclick:ad},"Add task")),h("div",{class:"row"},h("div",{style:"min-width:160px"},ndI),h("div",{style:"flex:1;min-width:160px"},rs),h("div",{style:"min-width:150px"},ps))));
   var chips=h("div",{class:"chips",role:"group","aria-label":"Filter tasks"});TF.forEach(function(f){var b=h("button",{class:"chip",type:"button","aria-pressed":UI.tf===f?"true":"false"},f);b.onclick=function(){UI.tf=f;render()};chips.append(b)});m.append(chips);
-  var po={High:0,Medium:1,Low:2},ls=S.tasks.filter(function(t){var n=days(t.due);if(UI.tf==="Completed")return t.done;if(t.done)return UI.tf==="All"&&false;
+  var po={High:0,Medium:1,Low:2},ls=S.tasks.filter(function(t){var n=days(t.due);if(UI.tf==="Completed")return t.done;if(t.done)return false;if(UI.te===t.id)return true;
     if(UI.tf==="Today")return n!==null&&n<=0;if(UI.tf==="This week")return n!==null&&n<=7;if(UI.tf==="Upcoming")return n===null||n>7;return true});
   if(UI.tf==="All")ls=ls.concat(S.tasks.filter(function(t){return t.done}));
   ls.sort(function(a,b){return a.done-b.done||tf(a,b)||byDate({d:a.due},{d:b.due})||po[a.pri]-po[b.pri]});
   if(!S.tasks.length)m.append(empty("No tasks yet","Add a task above, like requesting a transcript or emailing a recommender."));else if(!ls.length)m.append(empty("Nothing here","No tasks match this filter."));
   var box=h("div",{class:"card pad"});ls.forEach(function(t){var c=h("input",{type:"checkbox","aria-label":"Done"});c.checked=!!t.done;c.onchange=function(){t.done=c.checked;save();render()};
-    box.append(h("div",{"data-k":"t"+t.id,class:"dl"+(t.pri==="High"&&!t.done?" hi":"")},c,star(t),h("div",{class:"w"},h("b",{style:t.done?"text-decoration:line-through;color:var(--mute)":""},t.t),h("span",null,[t.rel,t.pri+" priority"].filter(Boolean).join(" · "))),t.due?dchip(t.due,t.done):h("span",{class:"pill"},"No date"),del("Delete",function(){S.tasks=S.tasks.filter(function(x){return x!==t});save();render()},"t"+t.id)))});
+    box.append(h("div",{"data-k":"t"+t.id,class:"dl"+(t.pri==="High"&&!t.done?" hi":"")},c,star(t),h("div",{class:"w"},h("b",{style:t.done?"text-decoration:line-through;color:var(--mute)":""},t.t),h("span",null,[t.rel,t.pri+" priority"].filter(Boolean).join(" · "))),t.due?dchip(t.due,t.done):h("span",{class:"pill"},"No date"),h("button",{class:"sm",type:"button","data-edit":true,"aria-expanded":String(UI.te===t.id),onclick:function(){UI.te=UI.te===t.id?"":t.id;render();var f=document.querySelector(UI.te?'.dl .fields input':'[data-k="t'+t.id+'"] [data-edit]');if(f)f.focus()}},UI.te===t.id?"Close":"Edit"),del("Delete",function(){S.tasks=S.tasks.filter(function(x){return x!==t});save();render()},"t"+t.id),UI.te===t.id?taskEdit(t):null))});
   if(ls.length)m.append(box);
   var dls=allDeadlines();if(dls.length){var dd=h("div",{class:"in"});dls.forEach(function(x){dd.append(dlRow(x))});m.append(details("alld","card",h("summary",{style:"font-weight:600"},"Every date in one list ("+dls.length+")"),h("div",{class:"body"},dd),false))}return m}
 
 function vProfile(){var m=h("div",{class:"list"});m.append(head("My Profile","Your background, saved with the rest of your tracker."));
   var p=S.profile;m.append(h("div",{class:"card pad"},h("div",{class:"fields"},tin(p,"major","Intended major",{ph:"For example, Biology"}),tin(p,"gpa","Current GPA",{ph:"For example, 3.5"}),tin(p,"school","Current institution",{ph:"Your college"}),tin(p,"pathway","Academic pathway",{ph:"For example, Associate's degree"}),tin(p,"level","Current academic level",{ph:"For example, Sophomore"}),tin(p,"goal","Transfer goal",{ph:"For example, Fall 2028"}),ta(p,"interests","Academic interests",{rows:2,ph:"What you want to study"}),ta(p,"career","Career goal",{rows:3,ph:"What you want to do after you graduate"}))));
   var b=h("div",{class:"card pad list"},h("h2",null,"Backup"),h("p",{class:"mute sm"},LOCAL_ONLY?"Your changes are saved automatically, but only in this browser on this device. Clearing your browser data erases them and other devices will not see them. Download a backup now and then, and restore it here or on another device.":"Your changes are saved automatically. Download a copy any time, or restore one."));
+  if(LOCAL_ONLY)b.append(h("p",{class:"sm"},h("b",null,backupText())));
   var out=h("div",{class:"list"});
   var give=function(n,t){saveFile(n,t,out)};
-  b.append(h("div",{class:"row"},h("button",{onclick:function(){give("transfer-planner-"+today()+".json",JSON.stringify(S,null,2))}},"Export JSON"),h("button",{onclick:function(){give("transfer-planner-"+today()+".csv",toCsv())}},"Export CSV"),
-    (function(){var f=h("input",{type:"file",accept:".json,application/json",id:"imp",hidden:true,"aria-label":"Import JSON backup"});f.onchange=function(){var file=f.files[0];if(!file)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||typeof d!=="object"||!Array.isArray(d.unis))throw 0;S=norm(d);save();render();toast("Backup restored")}catch(e){toast("That file is not a valid backup")}};r.readAsText(file)};
+  b.append(h("div",{class:"row"},h("button",{onclick:function(){exportJson(out)}},"Export JSON"),h("button",{onclick:function(){give("transfer-planner-"+today()+".csv",toCsv())}},"Export CSV"),
+    (function(){var f=h("input",{type:"file",accept:".json,application/json",id:"imp",hidden:true,"aria-label":"Import JSON backup"});f.onchange=function(){var file=f.files[0];if(!file)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d||typeof d!=="object"||!Array.isArray(d.unis))throw 0;askImport(norm(d),out)}catch(e){toast("That file is not a valid backup")}};r.readAsText(file);f.value=""};
       var bt=h("button",{onclick:function(){f.click()}},"Import JSON");return h("span",null,bt,f)})()),out);
   m.append(b);
   var opt=function(key,label,list){return h("div",{class:"list"},h("h3",null,label),h("div",{class:"chips"},list.map(function(o){return h("button",{class:"chip",type:"button","aria-pressed":String(LK[key]===o[0]),onclick:function(){setLook(key,o[0])}},o[2]?h("span",{style:"display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:"+o[2]}):null,o[1])})))};
@@ -511,6 +526,10 @@ function vProfile(){var m=h("div",{class:"list"});m.append(head("My Profile","Yo
       h("li",null,"On a shared computer, press Clear all data when you are done. Export first if you want to keep a copy."))));
   m.append(h("div",{class:"card pad row spread"},h("div",null,h("h3",null,"Clear everything"),h("p",{class:"mute sm"},"Deletes all universities, scholarships, essays and tasks.")),del("Clear all data",function(){S=norm(null);S.rev=Date.now();save();render();toast("All data cleared")},"clear")));
   return m}
+function askImport(n,out){var sum=function(x){return"universities "+x.unis.length+", scholarships "+x.schol.length+", essays "+x.essays.length+", tasks "+x.tasks.length};out.textContent="";
+  var no=h("button",{type:"button",onclick:function(){out.textContent=""}},"Cancel");
+  out.append(h("div",{class:"card pad list notice",role:"group","aria-label":"Confirm import"},h("b",null,"Replace everything here with this backup?"),h("p",{class:"sm"},"Backup file: "+sum(n)+"."),h("p",{class:"sm"},"Here now: "+sum(S)+". This will be erased and cannot be undone."),
+    h("div",{class:"row"},no,h("button",{type:"button",class:"danger",onclick:function(){S=n;save();setLook("backup",today());toast("Backup restored")}},"Replace my data"))));no.focus()}
 function toCsv(){var rows=[["Type","Name","Related","Status","Deadline","Amount","Notes"]];
   S.unis.forEach(function(u){rows.push(["University",nm(u),u.chance&&u.chance!=="Not set"?u.chance:"",u.status,u.deadline,u.fee,u.notes])});S.schol.forEach(function(x){rows.push(["Scholarship",nm(x),"",x.status,x.deadline,x.amount,x.notes])});
   S.essays.forEach(function(x){rows.push(["Essay",x.prompt,owner(x),x.s,x.due,x.limit?x.limit+" "+unitName(x):"",x.note])});S.docs.forEach(function(x){rows.push(["Document",x.n,x.uses.map(function(i){var u=S.unis.filter(function(y){return y.id===i})[0];return u?nm(u):""}).join("; "),x.s,"","",""])});

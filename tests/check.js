@@ -36,7 +36,7 @@ const checks = {
   async "a backup with incomplete courses does not break the app"({ open }) {
     const p = await open("profile");
     await p.setInputFiles("#imp", { name: "b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ unis: seed.unis, courses: [{ id: "c", n: "Calc" }] })) });
-    await p.waitForTimeout(200); await p.goto(p.url().split("#")[0] + "#courses"); await p.reload();
+    await p.click("text=Replace my data"); await p.goto(p.url().split("#")[0] + "#courses"); await p.reload();
     assert.ok(await p.locator("summary:has-text('Calc')").count());
   },
   async "Tab moves to the next field after an edit"({ open }) {
@@ -70,6 +70,44 @@ const checks = {
     assert.equal(await p.locator("details.card").first().locator(".t").first().textContent(), "Alpha");
     assert.ok(await alpha.getByLabel("Application deadline").evaluate(e => e === document.activeElement));
   },
+  async "importing asks first, and Cancel keeps everything"({ open, data }) {
+    const p = await open("profile"), before = await data(p);
+    const file = { name: "b.json", mimeType: "application/json", buffer: Buffer.from('{"unis":[]}') };
+    await p.setInputFiles("#imp", file); await p.click("text=Cancel");
+    assert.deepEqual(await data(p), before);
+    await p.setInputFiles("#imp", file); await p.click("text=Replace my data");
+    assert.equal((await data(p)).unis.length, 0);
+  },
+  async "renaming a university updates its tasks and aid, and a blank name is refused"({ open, data }) {
+    const p = await open("universities", true, { tasks: [{ id: "t", t: "Call", rel: "Alpha", due: "", pri: "Low", done: false }], aid: [{ id: "f", n: "FAFSA", s: "Not started", uni: "Alpha" }] });
+    await p.click("summary:has-text('Alpha')");
+    const name = p.locator('[data-k="ua"]').getByLabel("University name");
+    await name.fill(""); await name.press("Tab"); assert.equal(await name.inputValue(), "Alpha");
+    await name.fill("Gamma"); await name.press("Tab"); await p.waitForSelector("summary:has-text('Gamma')");
+    const d = await data(p); assert.deepEqual([d.unis[0].n, d.tasks[0].rel, d.aid[0].uni], ["Gamma", "Gamma", "Gamma"]);
+  },
+  async "a task can be edited, and keeps a link to a deleted school"({ open, data }) {
+    const p = await open("tasks", true, { tasks: [{ id: "t", t: "Cal", rel: "Gone", due: "", pri: "Low", done: false }] });
+    await p.click('[data-k="tt"] >> text=Edit');
+    const f = p.locator('[data-k="tt"] .fields');
+    await f.getByLabel("Task").fill("Call"); await f.getByLabel("Priority").selectOption("High"); await f.getByLabel("Due date").fill("2030-02-03");
+    await p.click('[data-k="tt"] >> text=Close');
+    const t = (await data(p)).tasks[0]; assert.deepEqual([t.t, t.pri, t.due, t.rel], ["Call", "High", "2030-02-03", "Gone"]);
+    assert.equal(await p.locator('[data-k="tt"] .fields').count(), 0);
+  },
+  async "the backup reminder shows when due and clears after a download"({ open }) {
+    const p = await open("overview");
+    await p.evaluate(() => setLook("seen", 1)); assert.match(await p.textContent("#main"), /No backup yet/);
+    await p.evaluate(() => setLook("backup", "2020-01-01"));
+    const [dl] = await Promise.all([p.waitForEvent("download"), p.click("text=Download backup")]);
+    assert.equal(JSON.parse(fs.readFileSync(await dl.path())).unis.length, 2);
+    await p.waitForSelector("text=Last backup: today"); assert.equal(await p.locator("text=Download backup").count(), 0);
+  },
+  async "Waitlisted and Enrolled count as submitted"({ open }) {
+    const p = await open("overview", true, { unis: ["Waitlisted", "Enrolled"].map((s, i) => ({ id: "w" + i, n: s, status: s, deadline: "2020-01-01", top: true, reqs: [], cost: {} })) });
+    assert.equal(await p.locator(".stat", { hasText: "Submitted or later" }).locator("b").textContent(), "2");
+    assert.deepEqual(await p.evaluate(() => [overdueCount(), prioItems().length]), [0, 0]);
+  },
   async "every tab opens without errors"({ open }) {
     const p = await open("overview"), errs = []; p.on("pageerror", e => errs.push(e.message));
     for (const v of await p.evaluate(() => Object.keys(VIEWS))) { await p.click(`#nav a[href="#${v}"]`); await p.waitForSelector("#main h1"); }
@@ -81,17 +119,18 @@ const checks = {
   const srv = http.createServer((q, r) => { r.setHeader("content-type", "text/html"); r.end(html); }).listen(0);
   const url = "http://localhost:" + srv.address().port + "/", browser = await chromium.launch();
   let bad = 0;
-  for (const [name, fn] of Object.entries(checks)) {
-    const ctx = await browser.newContext(); ctx.setDefaultTimeout(4000);
+  await Promise.all(Object.entries(checks).map(async ([name, fn]) => {
+    const ctx = await browser.newContext(); ctx.setDefaultTimeout(8000);
     await ctx.route(/fonts\./, r => r.abort());
-    const open = async (view, fresh = true) => {
+    const data = p => p.evaluate(k => JSON.parse(localStorage[k]), LS);
+    const open = async (view, fresh = true, more = {}) => {
       const p = await ctx.newPage(); await p.goto(url + "#" + view);
-      if (fresh) { await p.evaluate(([k, v]) => { localStorage[k] = v; }, [LS, JSON.stringify(seed)]); await p.reload(); }
+      if (fresh) { await p.evaluate(([k, v]) => { localStorage[k] = v; }, [LS, JSON.stringify({ ...seed, ...more })]); await p.reload(); }
       return p;
     };
-    try { await fn({ open, ctx }); console.log("ok    " + name); }
+    try { await fn({ open, ctx, data }); console.log("ok    " + name); }
     catch (e) { bad++; console.log("FAIL  " + name + "\n      " + String(e.message).split("\n").slice(0, 3).join(" ")); }
     await ctx.close();
-  }
+  }));
   await browser.close(); srv.close(); process.exit(bad ? 1 : 0);
 })();
